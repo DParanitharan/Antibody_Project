@@ -11,7 +11,7 @@ from __future__ import annotations
 import numpy as np
 import pandas as pd
 
-from abbind.plm import parse_tokens
+from abbind.mutations import parse_tokens
 
 REGIONS = ("CDRH1", "CDRH2", "CDRH3", "CDRL1", "CDRL2", "CDRL3", "FR")
 CDR_COLUMNS = tuple(f"n_{region}" for region in REGIONS)

@@ -16,7 +16,7 @@ import numpy as np
 import pandas as pd
 
 from abbind.features.embeddings import _window
-from abbind.plm import AMINO_ACIDS, aggregate_llr, parse_tokens
+from abbind.mutations import AMINO_ACIDS, aggregate_llr, parse_tokens
 
 log = logging.getLogger(__name__)
 REDUCTIONS = ("whole_absolute", "whole_delta", "local_delta")

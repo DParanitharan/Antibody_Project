@@ -12,7 +12,7 @@ import logging
 import numpy as np
 import pandas as pd
 
-from abbind.plm import parse_tokens
+from abbind.mutations import parse_tokens
 
 log = logging.getLogger(__name__)
 

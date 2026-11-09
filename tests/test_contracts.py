@@ -5,6 +5,9 @@ seen fail is not known to work.
 """
 from __future__ import annotations
 
+import subprocess
+import sys
+
 import numpy as np
 import pandas as pd
 import pytest
@@ -269,6 +272,8 @@ def test_resolve_antigen_rejects_a_token_that_does_not_match_the_sequence():
 
 
 def test_antigen_log_prob_table_selects_twenty_columns_and_normalises():
+    """Reads column ids from the real tokenizer, so it needs ESM-C installed."""
+    pytest.importorskip("esm", reason="heavy pin, deliberately absent in CI")
     from abbind.features import antigen
 
     rng = np.random.default_rng(0)
@@ -279,8 +284,7 @@ def test_antigen_log_prob_table_selects_twenty_columns_and_normalises():
     mass = np.exp(table).sum(axis=1)
     assert np.all(mass <= 1.0 + 1e-9) and np.all(mass > 0)
     # Column order must follow AMINO_ACIDS, not the raw vocabulary order.
-    from abbind.features.antigen import _aa_columns
-    assert len(set(_aa_columns())) == 20
+    assert len(set(antigen._aa_columns())) == 20
 
 
 def test_arms_accepts_a_replacement_base():
@@ -290,3 +294,50 @@ def test_arms_accepts_a_replacement_base():
     assert spec["tabular"] == ["substitution", "composition"]
     assert "contacts" not in spec["tabular+llr"] and "cdr" not in spec["tabular+llr"]
     assert len(spec) == len(arms(("local_delta",)))
+
+
+# The modules CI can import, given that CI deliberately omits the heavy pins.
+_TORCH_FREE = (
+    "abbind.mutations", "abbind.splits", "abbind.metrics", "abbind.models",
+    "abbind.report", "abbind.data.astar", "abbind.data.grouping",
+    "abbind.features.assemble", "abbind.features.chemistry",
+    "abbind.features.composition", "abbind.features.structure",
+    "abbind.features.substitution",
+)
+
+_BLOCKER = """
+import sys
+
+
+class Block:
+    def find_spec(self, name, path=None, target=None):
+        if name.split(".")[0] in {{"torch", "esm", "ablang2"}}:
+            raise ModuleNotFoundError("blocked: " + name, name=name)
+        return None
+
+
+sys.meta_path.insert(0, Block())
+import importlib
+for module in {modules!r}:
+    importlib.import_module(module)
+"""
+
+
+def _import_without_torch(modules) -> subprocess.CompletedProcess:
+    return subprocess.run(
+        [sys.executable, "-c", _BLOCKER.format(modules=tuple(modules))],
+        capture_output=True, text=True, check=False,
+    )
+
+
+def test_the_token_layer_imports_without_torch():
+    """CI installs no torch, so importing a mutation token must not need one."""
+    result = _import_without_torch(_TORCH_FREE)
+    assert result.returncode == 0, result.stderr
+
+
+def test_the_blocker_really_blocks():
+    """The guard above is only meaningful if it can fail."""
+    result = _import_without_torch(("abbind.plm",))
+    assert result.returncode != 0
+    assert "blocked: torch" in result.stderr

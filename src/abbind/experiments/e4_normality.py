@@ -15,7 +15,7 @@ import numpy as np
 import pandas as pd
 from scipy.stats import mannwhitneyu
 
-from abbind import artifacts, metrics, paths, pipeline, plm
+from abbind import artifacts, metrics, mutations, paths, pipeline, plm
 from abbind.config import load_config, load_manifest
 
 
@@ -68,7 +68,7 @@ def run(config=None, manifest=None) -> dict:
         pdb = str(row["pdb"])
         if pdb not in reference:
             continue
-        values = plm.llr_per_mutation(row["muts"], *log_probs[pdb])
+        values = mutations.llr_per_mutation(row["muts"], *log_probs[pdb])
         rows.append({
             "pdb": pdb,
             "n_mut": int(row["n_mut"]),

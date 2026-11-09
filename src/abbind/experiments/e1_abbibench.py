@@ -13,7 +13,7 @@ import logging
 
 import pandas as pd
 
-from abbind import artifacts, paths, pipeline, plm, splits
+from abbind import artifacts, mutations, paths, pipeline, plm, splits
 from abbind.config import load_config, load_manifest
 from abbind.experiments import evaluate
 from abbind.features import assemble, embeddings
@@ -88,7 +88,7 @@ def build_blocks(work: pd.DataFrame, config, manifest, runner=None,
         for system, group in work.groupby("system")
     }
     blocks[assemble.LIKELIHOOD_BLOCK] = pd.DataFrame([
-        plm.aggregate_llr(plm.llr_per_mutation(row["muts"], *log_probs[row["system"]]))
+        mutations.aggregate_llr(mutations.llr_per_mutation(row["muts"], *log_probs[row["system"]]))
         for _, row in work.iterrows()
     ], index=work.index)
     for reduction in reductions:

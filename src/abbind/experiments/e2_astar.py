@@ -11,7 +11,7 @@ import logging
 import numpy as np
 import pandas as pd
 
-from abbind import artifacts, paths, pipeline, plm
+from abbind import artifacts, mutations, paths, pipeline, plm
 from abbind.config import load_config, load_manifest
 from abbind.experiments import evaluate
 from abbind.features import assemble, embeddings, structure
@@ -47,7 +47,9 @@ def build_blocks(work: pd.DataFrame, config: dict, runner=None,
         row = group.iloc[0]
         log_probs[str(pdb)] = runner.log_probs(row["vh_wt"], row["vl_wt"])
     likelihood = pd.DataFrame([
-        plm.aggregate_llr(plm.llr_per_mutation(row["muts"], *log_probs[str(row["pdb"])]))
+        mutations.aggregate_llr(
+            mutations.llr_per_mutation(row["muts"], *log_probs[str(row["pdb"])])
+        )
         for _, row in work.iterrows()
     ], index=work.index)
     blocks[assemble.LIKELIHOOD_BLOCK] = likelihood

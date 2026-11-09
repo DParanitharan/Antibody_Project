@@ -5,7 +5,7 @@ import numpy as np
 import pandas as pd
 
 from abbind.features.chemistry import INDICATOR, SIGNED, aggregate, per_mutation_terms
-from abbind.plm import parse_tokens
+from abbind.mutations import parse_tokens
 
 COLUMNS = (
     tuple(f"blosum62_{how}" for how in ("sum", "mean", "absmax"))

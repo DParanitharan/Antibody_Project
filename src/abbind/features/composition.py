@@ -10,7 +10,7 @@ from __future__ import annotations
 import numpy as np
 import pandas as pd
 
-from abbind.plm import parse_tokens
+from abbind.mutations import parse_tokens
 
 BASE_COLUMNS = (
     "n_mut", "n_mut_H", "n_mut_L", "span", "mean_gap", "min_gap", "n_chains",

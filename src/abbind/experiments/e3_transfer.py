@@ -23,7 +23,7 @@ from abbind import artifacts, metrics, models, paths, pipeline, splits
 from abbind.config import load_config, load_manifest
 from abbind.experiments import e1_abbibench, e2_astar
 from abbind.features import assemble
-from abbind.plm import parse_tokens
+from abbind.mutations import parse_tokens
 
 log = logging.getLogger(__name__)
 

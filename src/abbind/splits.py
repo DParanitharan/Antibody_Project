@@ -15,7 +15,7 @@ from collections.abc import Iterator
 import numpy as np
 import pandas as pd
 
-from abbind.plm import parse_tokens
+from abbind.mutations import parse_tokens
 
 
 def _as_array(values) -> np.ndarray:
