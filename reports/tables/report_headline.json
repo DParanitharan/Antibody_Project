@@ -1,0 +1,34 @@
+{
+  "R5a": {
+    "n_groups": 7,
+    "best_arm": "tabular+emb:whole_absolute",
+    "best_family": "random_forest",
+    "mean_spearman": 0.4094578169032492,
+    "ci": [
+      0.25369048781816156,
+      0.5519737721537805
+    ],
+    "sd_over_groups": 0.22062905103430072,
+    "best_baseline": "physicochem_volume",
+    "baseline_spearman": 0.11553862383138723,
+    "gain_over_baseline": 0.293919193071862,
+    "verdict": "a result",
+    "ci_excludes_zero": true
+  },
+  "R5b": {
+    "n_groups": 6,
+    "best_arm": "tabular+emb:whole_absolute",
+    "best_family": "gradient_boosting",
+    "mean_spearman": 0.4506691025198602,
+    "ci": [
+      0.3819634481145395,
+      0.518211595634268
+    ],
+    "sd_over_groups": 0.09669893219581142,
+    "best_baseline": "blosum62",
+    "baseline_spearman": 0.0826774852865001,
+    "gain_over_baseline": 0.3679916172333601,
+    "verdict": "a result",
+    "ci_excludes_zero": true
+  }
+}

@@ -1,0 +1,50 @@
+{
+  "R1": {
+    "n_groups": 18,
+    "best_arm": "tabular+llr+emb:local_delta",
+    "best_family": "gradient_boosting",
+    "mean_spearman": 0.6840002082330673,
+    "ci": [
+      0.5948286236871477,
+      0.7635121454954613
+    ],
+    "sd_over_groups": 0.19002794009449908,
+    "best_baseline": "physicochem_volume",
+    "baseline_spearman": 0.05446762822663146,
+    "gain_over_baseline": 0.6295325800064359,
+    "verdict": "a result",
+    "ci_excludes_zero": true
+  },
+  "R2": {
+    "n_groups": 18,
+    "best_arm": "tabular+emb:whole_absolute",
+    "best_family": "random_forest",
+    "mean_spearman": 0.69096586660063,
+    "ci": [
+      0.592273291406051,
+      0.7763347837870482
+    ],
+    "sd_over_groups": 0.2081973166428276,
+    "best_baseline": "physicochem_volume",
+    "baseline_spearman": 0.05446762822663146,
+    "gain_over_baseline": 0.6364982383739985,
+    "verdict": "a result",
+    "ci_excludes_zero": true
+  },
+  "R3": {
+    "n_groups": 4,
+    "best_arm": "tabular+llr+emb:whole_delta",
+    "best_family": "gradient_boosting",
+    "mean_spearman": 0.4792199951523586,
+    "ci": [
+      0.13878912460568063,
+      0.7126333691752347
+    ],
+    "sd_over_groups": 0.35441033873827293,
+    "best_baseline": "physicochem_volume",
+    "baseline_spearman": 0.05446762822663146,
+    "gain_over_baseline": 0.4247523669257271,
+    "verdict": "a result",
+    "ci_excludes_zero": true
+  }
+}
