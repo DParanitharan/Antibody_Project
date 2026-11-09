@@ -1,0 +1,41 @@
+name: ci
+
+# Actions are pinned to exact commit SHAs, not tags: a tag can be moved to point
+# at different code, which would change what CI runs without any change here.
+on:
+  push:
+    branches: ["**"]
+  pull_request:
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+      - uses: actions/setup-python@42375524e23c412d93fb67b49958b491fce71c38 # v5.4.0
+        with:
+          python-version: "3.12"
+
+      # The heavy pins (torch, esm) are not installed: the suite uses tiny
+      # synthetic fixtures and never loads a language model or real data, so CI
+      # stays fast and cannot silently start depending on a download.
+      - name: install
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install \
+            "numpy==2.5.4" "pandas==3.1.1" "scipy==1.18.1" "scikit-learn==1.9.1" \
+            "openpyxl==3.1.5" "pyyaml==6.0.3" "joblib==1.6.0" "pyarrow==26.0.1" \
+            "lightgbm==4.6.0" "biopython==1.88" "pytest==9.2.0" "ruff==0.14.5"
+          python -m pip install --no-deps -e .
+
+      - name: lint
+        run: ruff check src tests
+
+      - name: tests
+        run: python -m pytest -q
+
+      # Asserts the gate is internally consistent and that every config key is
+      # read by code, so a stale setting fails CI instead of quietly describing
+      # behaviour that no longer exists.
+      - name: config and manifest contracts
+        run: python -m pytest tests/test_config_contracts.py -q
