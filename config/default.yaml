@@ -1,0 +1,85 @@
+# Run settings. Values that determine a result live here, not in a script.
+# Anything changed here changes the embedding cache key, so stale vectors stop
+# matching instead of being silently reused.
+
+seed: 20261109
+
+astar:
+  # Quarantined outright, not merely filtered: see config/curation_manifest.csv.
+  quarantine: [1mlc]
+  # A structure needs this many distinct variants for a within-complex Spearman
+  # to be stable. Sets which structures reach R5a at all.
+  min_depth: 10
+  # Top-k enrichment needs more candidates than Spearman does; a different
+  # threshold on purpose, not a rounding of the same one.
+  min_depth_topk: 20
+  # Duplicate (PDB, Condition) keys collapse by mean pKd. The 42 keys that
+  # disagree are the only replicate information the dataset contains, so their
+  # spread is recorded as the noise floor before they are collapsed.
+  duplicate_policy: mean
+  # A pile-up at the tightest measurable affinity is a censored assay limit,
+  # not a measurement, and censored rows are all tied at the end of the scale
+  # that matters most. Purged when a structure's modal extreme exceeds this.
+  censoring_share: 0.25
+
+abbibench:
+  # Only systems admitted by the manifest enter modelling. "unverified" means
+  # excluded, never warned about.
+  label_family: neg_log_kd
+  # Rows at a system's own minimum score are the detection floor; purged.
+  purge_floor: true
+  # Which end of a combinatorial library counts as zero mutations. Determined
+  # by the shipped crystal structure, which carries the matured allele at every
+  # variable position, so this is a measurement rather than a convention.
+  mutation_reference: crystal_matured
+
+grouping:
+  # Shift-invariant, because a positional measure scores the known 1bj1/1cz8
+  # duplicate at 0.72 and would have left it in as two independent folds.
+  measure: kmer_jaccard
+  k: 5
+  threshold: 0.80
+
+plm:
+  antibody:
+    model_id: ablang2
+    checkpoint: ablang2-paired
+    layer: last
+    pooling: per_residue
+    # AbLang2 is trained on variable domains. A*STAR carries full Fab chains up
+    # to 233 residues, so each chain is trimmed to the end of framework 4,
+    # located as CDR3_end + fr4_length. Verified: zero mutations in the usable
+    # set fall beyond this boundary.
+    fr4_length: 11
+    batch_size: 16
+  antigen:
+    model_id: esmc
+    checkpoint: esmc_600m
+    layer: last
+    pooling: mean
+
+features:
+  # Mutated position plus this many residues either side, for the localised
+  # embedding delta.
+  neighbourhood: 2
+  # Chain indicators rank first and second in the leakage probe (between/within
+  # sd 12.47 and 5.99): each AbBiBench library varies exactly one chain, so the
+  # indicator IS the system label. Carried only as an ablation.
+  include_chain_indicators: false
+
+models:
+  families: [elastic_net, random_forest, gradient_boosting]
+  reference: lambdamart
+  inner_folds: 5
+  n_candidates: 20
+
+evaluation:
+  # Pre-registered in config/preregistration.md. Repeated here because the code
+  # reads these, and a threshold that lives only in prose is not enforced.
+  aggregation: unweighted_mean_over_groups
+  min_effect_size: 0.10
+  r3_threshold: 0.20
+  bh_q: 0.05
+  bootstrap_resamples: 2000
+  topk: [5, 10]
+  transfer_k: [0, 5, 10]

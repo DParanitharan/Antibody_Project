@@ -14,74 +14,80 @@ readme = "README.md"
 # floor would silently build an environment that cannot install torch at all.
 requires-python = ">=3.12,<3.13"
 
-# EVERY PIN IS EXACT AND CARRIES ITS REASON (Engineering Principles §34:
-# "a comment explaining why a version is pinned, so nobody 'upgrades' a pin
-# whose purpose they can't see"). Every version below was resolved from PyPI on
-# 2026-11-05, not from memory; the macOS arm64 / cp312 wheel was confirmed to
-# exist for each compiled package.
+# Every pin is exact and carries its reason, so nobody upgrades one whose
+# purpose they cannot see. Versions were resolved from PyPI on 2026-11-05, not
+# from memory, and each compiled package has a macOS arm64 / cp312 wheel.
 dependencies = [
   # Array layer. 2.5.x is the newest line scipy accepts (scipy 1.18 requires
   # numpy<2.8), and it requires Python >=3.12, which matches the floor above.
   "numpy==2.5.4",
 
-  # pandas 3.x, NOT 2.x, and the major version is a deliberate choice: 3.x makes
-  # copy-on-write and the dedicated string dtype the defaults. Both change how
-  # the A*STAR duplicate-key collapse and the string-keyed joins behave, so the
-  # major version is part of the result and must not drift (§19, §57).
+  # 3.x, not 2.x, deliberately: it defaults to copy-on-write and the string
+  # dtype, both of which change how the duplicate-key collapse and the
+  # string-keyed joins behave. The major version is part of the result.
   "pandas==3.1.1",
 
-  # Supplies every statistic the metric layer is specified in terms of:
-  # tie-corrected (midrank) Spearman, Kendall tau-b, and the paired Wilcoxon
-  # signed-rank test. Tie handling is the reason this is pinned exactly --- ties
-  # reach 48.6% in one structure, so a change in midrank behaviour would move
-  # the project's primary metric.
+  # Supplies the metric layer's statistics: midrank Spearman, Kendall tau-b and
+  # the paired Wilcoxon. Pinned for tie handling, since ties reach 48.6% in one
+  # structure and a change in midrank behaviour would move the primary metric.
   "scipy==1.18.1",
 
   # The three model families and the grouped splitters. Pinned because
-  # ElasticNet's coordinate descent, the tree ensembles' RNG consumption and
-  # GroupKFold's fold assignment are all version-dependent: the same seed gives
-  # different folds across versions, which would break seed reproducibility.
+  # coordinate descent, RNG consumption and GroupKFold's fold assignment are all
+  # version-dependent: one seed gives different folds across versions.
   "scikit-learn==1.9.1",
 
-  # CPU-only, and used solely as the tensor backend AbLang2 runs on --- no
-  # fine-tuning happens anywhere in this project, so no GPU or autograd path is
-  # needed. Verified: torch-2.15.0-cp312-cp312-macosx_14_0_arm64.whl exists.
-  "torch==2.15.0",
+  # CPU-only, purely as the tensor backend for AbLang2 and ESM-C; nothing here
+  # fine-tunes, so no GPU or autograd path is needed. Held at 2.11.0 rather than
+  # 2.15.0 because esm 3.4.2 requires torch<2.12, making the two mutually
+  # exclusive. AbLang2 declares only torch>1.9 and is verified on 2.11.0 (parent
+  # self-recovery 0.987, identical to 2.7.0), so nothing is lost.
+  "torch==2.11.0",
 
-  # The antibody language model that produces the block-3 embedding deltas.
-  # 0.2.1 is its only current release. WARNING: ablang2 declares no
-  # requires-python and pins none of its own dependencies (torch>1.9, einops,
-  # rotary-embedding-torch, requests, numpy), so those float upstream --- this
-  # is the single weakest point in the pinned environment, and the reason a
-  # lockfile is the next task (see README, "Not yet satisfied").
+  # The general protein language model, for antigen representations and the
+  # antigen-side zero-shot arm. It is what constrains torch above.
+  "esm==3.4.2",
+
+  # Supplies LambdaMART via `objective="lambdarank"`: a learning-to-rank
+  # reference with a top-weighted loss, which sklearn has no objective for.
+  "lightgbm==4.6.0",
+
+  # Figures are generated and never hand-edited, so the plotting library is a
+  # dependency of the results rather than of a notebook.
+  "matplotlib==3.10.7",
+
+  # The antibody language model behind the block-3 embedding deltas; 0.2.1 is
+  # its only release. WARNING: it declares no requires-python and pins none of
+  # its own dependencies, which therefore float upstream. This is the weakest
+  # point in the pinned environment and the reason a lockfile is next.
   "ablang2==0.2.1",
 
-  # Parquet for data/interim and data/processed. CSV silently loses dtypes, and
-  # a label column that round-trips as a string instead of a float is exactly
-  # the kind of defect that survives to the results table.
+  # Parquet for data/interim and data/processed. CSV loses dtypes silently, and
+  # a label column round-tripping as a string survives to the results table.
   "pyarrow==26.0.1",
 
-  # REQUIRED, not optional, and absent from the brief's minimum list: pandas
-  # cannot read NEW_Dataset.xlsx (the A*STAR source) without an Excel engine.
-  # Omitting it is precisely §34's "a library missing from the requirements, so
-  # it could not run in the image" failure --- stage one would not start.
+  # Required, not optional: pandas cannot read the A*STAR workbook without an
+  # Excel engine, so stage one would not start.
   "openpyxl==3.1.5",
 
-  # Reads config/default.yaml. Without it there is no configuration layer, and
-  # §34 requires configuration rather than values embedded in scripts.
+  # Reads config/default.yaml, the configuration layer that keeps run settings
+  # out of the scripts.
   "pyyaml==6.0.3",
 
-  # scikit-learn's parallel backend. Pinned explicitly rather than inherited,
-  # because reproducibility under n_jobs > 1 depends on how joblib dispatches
-  # work, not only on the seed passed to the estimator.
+  # scikit-learn's parallel backend, pinned rather than inherited: under
+  # n_jobs > 1 reproducibility depends on how joblib dispatches work, not only
+  # on the estimator's seed.
   "joblib==1.6.0",
 ]
 
 [project.optional-dependencies]
 dev = [
-  # Test runner. Pinned so the `smoke` marker's behaviour and the collection
-  # rules cannot shift under the CI smoke run that §34 asks for.
+  # Test runner. Pinned so the `smoke` marker and the collection rules cannot
+  # shift under the CI smoke run.
   "pytest==9.2.0",
+
+  # Linter, run in CI from the first tests onward.
+  "ruff==0.14.5",
 ]
 
 [tool.hatch.build.targets.wheel]
@@ -90,6 +96,16 @@ packages = ["src/abbind"]
 [tool.pytest.ini_options]
 testpaths = ["tests"]
 # `smoke` marks the miniature end-to-end run over tests/fixtures: it proves the
-# environment is complete and the stages connect, without touching real data
-# (§35, verify components alone then integrate in miniature).
+# environment is complete and the stages connect, without touching real data.
 markers = ["smoke: miniature end-to-end run over committed fixtures"]
+
+[tool.ruff]
+line-length = 100
+target-version = "py312"
+src = ["src", "tests"]
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "UP", "B", "SIM", "RUF"]
+# E501 is covered by line-length; B008 fires on the dataclass field defaults used
+# deliberately for the runner objects.
+ignore = ["B008"]
