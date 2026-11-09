@@ -1,0 +1,18 @@
+{
+  "antigen": {
+    "n_groups": 13,
+    "best_arm": "emb:whole_absolute_only",
+    "best_family": "gradient_boosting",
+    "mean_spearman": 0.38953468306282446,
+    "ci": [
+      0.23214203214869872,
+      0.5359825330412938
+    ],
+    "sd_over_groups": 0.30149650506916437,
+    "best_baseline": "mutation_count",
+    "baseline_spearman": 0.1681248371725102,
+    "gain_over_baseline": 0.22140984589031426,
+    "verdict": "a result",
+    "ci_excludes_zero": true
+  }
+}
