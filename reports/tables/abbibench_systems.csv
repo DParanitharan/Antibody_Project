@@ -1,0 +1,7 @@
+system,rows,library_type,frame_used,variable_h,variable_l,modal_agreement,floor,polarity_rho,settings_hash
+4fqi_h1,63419,combinatorial_biallelic,germline,16,0,0.5625,7.0,-0.374,2f4c5c1724a304a9
+4fqi_h3,7174,combinatorial_biallelic,germline,16,0,0.1875,6.0,-0.372,2f4c5c1724a304a9
+3gbn_h1,1673,combinatorial_biallelic,germline,11,0,0.36363636363636365,7.0,-0.52,2f4c5c1724a304a9
+3gbn_h9,1470,combinatorial_biallelic,germline,11,0,0.2727272727272727,7.0,-0.531,2f4c5c1724a304a9
+aayl50_LC,11472,deep_mutational_scan,matured,0,33,1.0,8.217322060404195,-0.082,2f4c5c1724a304a9
+aayl52_LC,13323,deep_mutational_scan,matured,0,29,1.0,8.272919921865746,-0.112,2f4c5c1724a304a9

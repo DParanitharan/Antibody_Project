@@ -1,0 +1,2 @@
+rows,distinct_keys,duplicate_keys,agreeing_keys,conflicting_keys,replicate_sd_conflicting_only,replicate_sd_all_duplicates,spread_median,spread_max,settings_hash
+427,366,55,13,42,0.26809375217983833,0.22769217925567273,0.16055499255466454,1.1492191126553806,2f4c5c1724a304a9
