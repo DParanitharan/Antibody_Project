@@ -15,7 +15,7 @@ from functools import lru_cache
 import numpy as np
 import pandas as pd
 
-from abbind.features.embeddings import _window
+from abbind.features.embeddings import window
 from abbind.mutations import AMINO_ACIDS, aggregate_llr, parse_tokens
 
 log = logging.getLogger(__name__)
@@ -76,7 +76,7 @@ def _local(mutant, wild, muts: str, neighbourhood: int, dim: int) -> np.ndarray:
     for _, position, _, _ in parse_tokens(muts):
         if position >= len(mutant) or position >= len(wild):
             continue
-        index = _window(position, min(len(mutant), len(wild)), neighbourhood)
+        index = window(position, min(len(mutant), len(wild)), neighbourhood)
         pieces.append((mutant[index] - wild[index]).mean(axis=0))
     if not pieces:
         return np.zeros(dim, dtype=np.float32)

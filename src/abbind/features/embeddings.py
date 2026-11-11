@@ -19,7 +19,7 @@ log = logging.getLogger(__name__)
 REDUCTIONS = ("whole_absolute", "whole_delta", "local_delta", "cdr_absolute")
 
 
-def _window(position: int, length: int, neighbourhood: int) -> list[int]:
+def window(position: int, length: int, neighbourhood: int) -> list[int]:
     low = max(0, position - neighbourhood)
     high = min(length, position + neighbourhood + 1)
     return list(range(low, high))
@@ -33,7 +33,7 @@ def _local_delta(mutant, wild, tokens, neighbourhood: int, dim: int) -> np.ndarr
         wt_chain = wild[0] if chain == "H" else wild[1]
         if position >= len(mut_chain) or position >= len(wt_chain):
             continue
-        index = _window(position, min(len(mut_chain), len(wt_chain)), neighbourhood)
+        index = window(position, min(len(mut_chain), len(wt_chain)), neighbourhood)
         pieces.append((mut_chain[index] - wt_chain[index]).mean(axis=0))
     if not pieces:
         return np.zeros(dim, dtype=np.float32)
@@ -103,19 +103,3 @@ def build(frame: pd.DataFrame, runner, reduction: str, neighbourhood: int = 2,
     return pd.DataFrame(matrix, columns=columns, index=frame.index)
 
 
-def antigen_delta_is_zero(runner, epitope_sequences) -> dict:
-    """Confirm the antigen embedding cannot contribute to an antibody-side delta.
-
-    Measured rather than argued, because the project proposal specifies
-    concatenating an antigen embedding.
-    """
-    norms = []
-    for sequence in sorted(set(epitope_sequences)):
-        first, _ = runner.encode(sequence)
-        second, _ = runner.encode(sequence)
-        norms.append(float(np.linalg.norm(first.mean(0) - second.mean(0))))
-    return {
-        "n_antigens": len(norms),
-        "median_delta_norm": float(np.median(norms)) if norms else float("nan"),
-        "max_delta_norm": float(np.max(norms)) if norms else float("nan"),
-    }
