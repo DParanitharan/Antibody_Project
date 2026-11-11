@@ -42,7 +42,7 @@ cached under `cache/pdb/`.
     make data        # both preparation stages
     make e2          # the science metric, rungs R5a and R5b
     make figures     # every exploratory figure
-    make test        # 61 tests
+    make test        # 162 tests
     make lint
 
 `make experiments` runs all four. `make help` lists every target.
@@ -89,11 +89,20 @@ needs, so that fold carries far less signal than its row count suggests.
 
 ## Reproducibility
 
-Every result table carries a settings hash and is written atomically. The provenance stamp records
-the commit, the Python version, the platform, the seed and a SHA256 per raw file, and it reads
-`.git` directly rather than invoking git. Seeds are fixed in `config/default.yaml`; every key in
-that file is read by code, and a test fails if one is not.
+Every result table carries, as columns, the settings hash, the commit, the branch and a hash over
+every raw input file, and is written atomically. The commit is read by parsing `.git` directly
+rather than by invoking git, so an exported tree with no git binary still stamps correctly. Seeds
+and every run setting are fixed in `config/default.yaml` — including the per-experiment fold
+counts, subsample caps and search sizes, so `make e1` replays the run that wrote the committed
+tables rather than a different one with the same name. Every key in that file is read by code: one
+test deletes each key in turn and fails if loading still succeeds, and another fails if a parsed
+setting is never referenced outside the loader.
 
 Not yet satisfied: there is no lockfile beyond the exact pins in `pyproject.toml`, and CI does not
 install the language models, so the embedding and likelihood paths are exercised locally rather than
 in CI.
+
+Pre-registered and **not** implemented, recorded as amendments in `config/preregistration.md` rather
+than left to be discovered: retrieval (label-peeking) features and the science/product feature-set
+split they would have created, conformal prediction intervals, the nearest-neighbour and
+additive-from-singles baselines, tree-family transfer in E3, and the elastic-net arm of E1.
