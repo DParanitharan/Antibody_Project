@@ -29,6 +29,7 @@ def _score(blocks, arm_spec, y, rungs, config, label: str) -> pd.DataFrame:
             table = evaluate.evaluate_reference_folds(
                 assemble.combine(blocks, wanted), y, groups, folds,
                 config.seed, k_values=config.topk,
+                min_group_for_topk=config.min_depth_topk,
             )
             if table.empty:
                 continue
@@ -52,8 +53,7 @@ def run_astar(config, manifest, reductions) -> pd.DataFrame:
                   work["pkd"].to_numpy(dtype=float), rungs, config, "astar")
 
 
-def run_abbibench(config, manifest, reductions, subsample, folds: int,
-                  r3_threshold: int = 4) -> pd.DataFrame:
+def run_abbibench(config, manifest, reductions, subsample, folds: int) -> pd.DataFrame:
     work = pd.read_parquet(paths.INTERIM / "abbibench.parquet")
     manifest.assert_admitted("abbibench", work["system"].unique())
     blocks = e1_abbibench.build_blocks(work, config, manifest, reductions=reductions)
@@ -62,7 +62,10 @@ def run_abbibench(config, manifest, reductions, subsample, folds: int,
     blocks = {name: block.loc[kept] for name, block in blocks.items()}
 
     groups = work["system"].to_numpy()
-    train, test = splits.unseen_order_split(work["n_mut"], r3_threshold)
+    thresholds = splits.order_thresholds(
+        work["n_mut"], work["system"], config.r3_threshold_quantile,
+        config.r3_min_train_rows, config.r3_min_test_rows)
+    train, test = splits.unseen_order_split(work["n_mut"], work["system"], thresholds)
     rungs = {
         "R1": (groups, [(tr, te, f"R1:{i}") for i, (tr, te) in
                         enumerate(splits.random_split(len(work), folds, config.seed))]),
@@ -81,8 +84,7 @@ def run_abbibench(config, manifest, reductions, subsample, folds: int,
 DIAGNOSTIC_K = (5, 10, 50, 100, 200)
 
 
-def r3_top_of_list(config, manifest, reductions, subsample: int | None,
-                   r3_threshold: int = 4) -> pd.DataFrame:
+def r3_top_of_list(config, manifest, reductions, subsample: int | None) -> pd.DataFrame:
     """Why R3's enrichment is zero: a metric floor, or real failure at the top.
 
     Enrichment across a wide k, alongside where the true best five actually
@@ -97,7 +99,10 @@ def r3_top_of_list(config, manifest, reductions, subsample: int | None,
 
     y = work["score"].to_numpy(dtype=float)
     groups = work["system"].to_numpy()
-    train, test = splits.unseen_order_split(work["n_mut"], r3_threshold)
+    thresholds = splits.order_thresholds(
+        work["n_mut"], work["system"], config.r3_threshold_quantile,
+        config.r3_min_train_rows, config.r3_min_test_rows)
+    train, test = splits.unseen_order_split(work["n_mut"], work["system"], thresholds)
 
     records = []
     for arm, wanted in assemble.arms(reductions, include_cdr=False).items():
@@ -126,12 +131,15 @@ def r3_top_of_list(config, manifest, reductions, subsample: int | None,
 
 def run(config=None, manifest=None,
         reductions=("whole_absolute", "whole_delta", "local_delta"),
-        subsample: int | None = 2000, folds: int = 5) -> dict:
+        subsample: int | None = None, folds: int | None = None) -> dict:
     config = config or load_config()
     manifest = manifest or load_manifest()
     paths.ensure_writable_dirs()
-    stamp = {"settings_hash": config.settings_hash,
-             "subsample_per_system": subsample or 0, "folds": folds}
+    settings = config.run("e5")
+    subsample = settings["subsample_per_system"] if subsample is None else subsample
+    folds = settings["folds"] if folds is None else folds
+    stamp = artifacts.run_stamp(config.settings_hash,
+                                subsample_per_system=subsample or 0, folds=folds)
 
     out = {}
     for name, table in (

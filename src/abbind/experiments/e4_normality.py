@@ -17,6 +17,7 @@ from scipy.stats import mannwhitneyu
 
 from abbind import artifacts, metrics, mutations, paths, pipeline, plm
 from abbind.config import load_config, load_manifest
+from abbind.data import astar
 
 
 def wild_type_pkd(resolved: pd.DataFrame, raw: pd.DataFrame) -> dict[str, float]:
@@ -50,8 +51,6 @@ def run(config=None, manifest=None) -> dict:
     config = config or load_config()
     manifest = manifest or load_manifest()
     paths.ensure_writable_dirs()
-
-    from abbind.data import astar
 
     resolved = pipeline.load_prepared_astar()
     raw = astar.load_raw()
@@ -131,7 +130,7 @@ def run(config=None, manifest=None) -> dict:
             per_structure["median_llr_destroying"],
         )
 
-    stamp = {"settings_hash": config.settings_hash}
+    stamp = artifacts.run_stamp(config.settings_hash)
     artifacts.write_table(pd.DataFrame([counts]), paths.TABLES / "e4_counts.csv", stamp)
     artifacts.write_table(pd.DataFrame(tests), paths.TABLES / "e4_tail_tests.csv", stamp)
     artifacts.write_table(per_structure, paths.TABLES / "e4_per_structure.csv", stamp)

@@ -1,2 +1,2 @@
-rows_with_a_wild_type_reference,structures,improving,destroying,structures_with_an_improver,singles,median_improvement,improvers_ge_0.5,improvers_ge_1.0,max_improvement,settings_hash
-298,9,97,201,7,146,0.3187587626244124,36,9,1.6490781343903809,2f4c5c1724a304a9
+rows_with_a_wild_type_reference,structures,improving,destroying,structures_with_an_improver,singles,median_improvement,improvers_ge_0.5,improvers_ge_1.0,max_improvement,settings_hash,commit,branch,raw_data_hash
+298,9,97,201,7,146,0.3187587626244124,36,9,1.6490781343903809,332b134aa8c2d880,8bf08b24476f21942f08fe82d10986a2e6fdf5b9,Secondary_fixes,89bf51b12a229bb8

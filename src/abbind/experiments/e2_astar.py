@@ -78,11 +78,16 @@ def run(config=None, manifest=None, reductions=("whole_absolute", "whole_delta",
 
     y = work["pkd"].to_numpy(dtype=float)
     arm_spec = assemble.arms(reductions, include_cdr=True)
-    inner = 3 if quick else config.inner_folds
-    candidates = 4 if quick else config.n_candidates
+    settings = config.run("e2")
+    inner = 3 if quick else settings["inner_folds"]
+    candidates = 4 if quick else settings["n_candidates"]
 
-    stamp = {"settings_hash": config.settings_hash}
-    checkpoints = paths.INTERIM / "e2_checkpoints"
+    stamp = artifacts.run_stamp(config.settings_hash, inner_folds=inner,
+                                n_candidates=candidates)
+    # Keyed by the settings, so a changed setting starts a new directory rather
+    # than resuming the previous run's answers under a new name.
+    checkpoints = paths.INTERIM / "e2_checkpoints" / artifacts.settings_hash(
+        config.settings_hash, inner, candidates, tuple(families), tuple(reductions))
     checkpoints.mkdir(parents=True, exist_ok=True)
 
     per_fold = {}
@@ -105,7 +110,7 @@ def run(config=None, manifest=None, reductions=("whole_absolute", "whole_delta",
             table = evaluate.evaluate_folds(
                 X, y, groups, folds, families, seed,
                 inner_folds=inner, n_candidates=candidates,
-                k_values=config.topk,
+                k_values=config.topk, min_group_for_topk=config.min_depth_topk,
             )
             table.insert(0, "rung", rung)
             table.insert(1, "arm", arm)
@@ -127,7 +132,7 @@ def run(config=None, manifest=None, reductions=("whole_absolute", "whole_delta",
     for rung, group_column in (("R5a", "system_group"), ("R5b", "antigen_group")):
         table = evaluate.evaluate_baselines(
             everything, y, work[group_column].to_numpy(), BASELINES,
-            k_values=config.topk,
+            k_values=config.topk, min_group_for_topk=config.min_depth_topk,
         )
         table.insert(0, "rung", rung)
         baseline_rows.append(table)

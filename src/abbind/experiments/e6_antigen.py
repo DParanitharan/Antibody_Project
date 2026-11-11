@@ -16,8 +16,8 @@ import logging
 import pandas as pd
 
 from abbind import artifacts, paths
-from abbind.config import load_config
-from abbind.data import astar
+from abbind.config import load_config, load_manifest
+from abbind.data import astar, grouping
 from abbind.experiments import evaluate
 from abbind.features import antigen, assemble, composition, substitution
 from abbind.splits import leave_one_group_out
@@ -34,11 +34,21 @@ BASELINES = {
 
 
 def prepare(config, min_depth: int | None = None) -> tuple[pd.DataFrame, pd.DataFrame]:
-    """-> (work, rejected). Deduplicated by (structure, mutation), then depth-gated."""
+    """-> (work, rejected). Deduplicated, censoring-purged, depth-gated, grouped.
+
+    ``antigen_group`` clusters accessions by antigen sequence on the same
+    measure and threshold the antibody side uses. Three of these structures are
+    anti-lysozyme and share a byte-identical antigen, so leaving one accession
+    out would train on the same target it tests, exactly the ``1bj1``/``1cz8``
+    case the antibody side merges.
+    """
     min_depth = config.min_depth if min_depth is None else min_depth
     resolved, rejected = astar.resolve_antigen(astar.antigen_side(astar.load_raw()))
     if resolved.empty:
         return resolved, rejected
+    resolved, censored = astar.purge_censored(resolved, config.censoring_share)
+    if censored:
+        log.info("antigen arm: detection ceiling purged in %s", sorted(censored))
     # Repeated measurements of one variant are averaged, as on the antibody side.
     collapsed = (
         resolved.groupby(["pdb", "muts"], as_index=False)
@@ -48,13 +58,21 @@ def prepare(config, min_depth: int | None = None) -> tuple[pd.DataFrame, pd.Data
              antigen_chain=("antigen_chain", "first"))
     )
     depth = collapsed.groupby("pdb")["pkd"].transform("size")
-    return collapsed[depth >= min_depth].reset_index(drop=True), rejected
+    work = collapsed[depth >= min_depth].reset_index(drop=True)
+    if work.empty:
+        return work, rejected
+    sequences = {str(pdb): part["antigen_wt"].iloc[0]
+                 for pdb, part in work.groupby("pdb")}
+    clusters = grouping.cluster(sequences, config.kmer, config.group_threshold)
+    work["antigen_group"] = [clusters[str(pdb)] for pdb in work["pdb"]]
+    return work, rejected
 
 
 def build_blocks(work: pd.DataFrame, config, runner=None, reductions=antigen.REDUCTIONS) -> dict:
+    # Imported here, not at module scope: this is the only path that needs torch.
     from abbind.plm import ESMC
 
-    runner = runner or ESMC()
+    runner = runner or ESMC(checkpoint=config.antigen.checkpoint)
     blocks = {
         "substitution": substitution.build(work["muts"]),
         "composition": composition.build(work["muts"], include_chain_indicators=False),
@@ -70,29 +88,37 @@ def build_blocks(work: pd.DataFrame, config, runner=None, reductions=antigen.RED
     return blocks
 
 
-def run(config=None, reductions=antigen.REDUCTIONS, families=None,
+def run(config=None, manifest=None, reductions=antigen.REDUCTIONS, families=None,
         inner_folds: int | None = None, n_candidates: int | None = None) -> dict:
     config = config or load_config()
+    manifest = manifest or load_manifest()
     paths.ensure_writable_dirs()
     families = families or list(config.families)
-    inner_folds = config.inner_folds if inner_folds is None else inner_folds
-    n_candidates = config.n_candidates if n_candidates is None else n_candidates
+    settings = config.run("e6")
+    inner_folds = settings["inner_folds"] if inner_folds is None else inner_folds
+    n_candidates = settings["n_candidates"] if n_candidates is None else n_candidates
 
     work, rejected = prepare(config)
-    stamp = {"settings_hash": config.settings_hash, "inner_folds": inner_folds,
-             "n_candidates": n_candidates}
+    stamp = artifacts.run_stamp(config.settings_hash, inner_folds=inner_folds,
+                                n_candidates=n_candidates)
     artifacts.write_table(rejected, paths.TABLES / "e6_antigen_rejected.csv", stamp)
     if work.empty:
         return {"work": work, "rejected": rejected}
 
-    groups = work["pdb"].to_numpy()
+    # The gate applies here too: slide and README both claim the manifest gates
+    # modelling, and until now the antigen arm was gated on depth alone.
+    manifest.assert_admitted("astar_antigen", work["pdb"].unique())
+    groups = work["antigen_group"].to_numpy()
     y = work["pkd"].to_numpy(dtype=float)
-    log.info("antigen arm: %d rows, %d structures", len(work), len(set(groups)))
+    log.info("antigen arm: %d rows, %d structures, %d independent antigen groups",
+             len(work), work["pdb"].nunique(), len(set(groups)))
     blocks = build_blocks(work, config, reductions=reductions)
     arm_spec = assemble.arms(reductions, base_blocks=BASE_BLOCKS)
     folds = list(leave_one_group_out(groups))
 
-    checkpoints = paths.INTERIM / "e6_checkpoints"
+    checkpoints = paths.INTERIM / "e6_checkpoints" / artifacts.settings_hash(
+        config.settings_hash, inner_folds, n_candidates, tuple(families),
+        tuple(reductions))
     checkpoints.mkdir(parents=True, exist_ok=True)
     records = []
     for arm, wanted in arm_spec.items():
@@ -103,7 +129,7 @@ def run(config=None, reductions=antigen.REDUCTIONS, families=None,
         table = evaluate.evaluate_folds(
             assemble.combine(blocks, wanted), y, groups, folds, families,
             config.seed, inner_folds=inner_folds, n_candidates=n_candidates,
-            k_values=config.topk,
+            k_values=config.topk, min_group_for_topk=config.min_depth_topk,
         )
         if table.empty:
             continue
@@ -119,16 +145,19 @@ def run(config=None, reductions=antigen.REDUCTIONS, families=None,
     artifacts.write_table(summary, paths.TABLES / "e6_antigen_summary.csv", stamp)
 
     everything = assemble.combine(blocks, list(blocks))
-    baselines = evaluate.evaluate_baselines(everything, y, groups, BASELINES,
-                                            k_values=config.topk)
+    baselines = evaluate.evaluate_baselines(
+        everything, y, groups, BASELINES, k_values=config.topk,
+        min_group_for_topk=config.min_depth_topk)
     artifacts.write_table(baselines, paths.TABLES / "e6_antigen_baselines.csv", stamp)
 
     reference = evaluate.evaluate_reference_folds(
         assemble.combine(blocks, arm_spec["tabular+llr"]), y, groups, folds,
         config.seed, k_values=config.topk,
+        min_group_for_topk=config.min_depth_topk,
     )
     artifacts.write_table(reference, paths.TABLES / "e6_antigen_reference.csv", stamp)
 
     return {"per_fold": combined, "summary": summary, "baselines": baselines,
             "reference": reference, "n_rows": len(work),
-            "n_structures": len(set(groups))}
+            "n_structures": int(work["pdb"].nunique()),
+            "n_groups": len(set(groups))}

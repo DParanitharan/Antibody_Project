@@ -1,49 +1,52 @@
 {
   "R1": {
-    "n_groups": 18,
+    "n_groups": 6,
     "best_arm": "tabular+llr+emb:local_delta",
     "best_family": "gradient_boosting",
-    "mean_spearman": 0.6840002082330673,
+    "mean_spearman": 0.6840002082330674,
     "ci": [
-      0.5948286236871477,
-      0.7635121454954613
+      0.5316480700421533,
+      0.8187968880868901
     ],
-    "sd_over_groups": 0.19002794009449908,
+    "sd_over_groups": 0.19929720513187993,
     "best_baseline": "physicochem_volume",
     "baseline_spearman": 0.05446762822663146,
-    "gain_over_baseline": 0.6295325800064359,
+    "gain_over_baseline": 0.629532580006436,
+    "n_groups_undefined": 0,
     "verdict": "a result",
     "ci_excludes_zero": true
   },
   "R2": {
-    "n_groups": 18,
-    "best_arm": "tabular+emb:whole_absolute",
+    "n_groups": 6,
+    "best_arm": "tabular+llr+emb:whole_absolute",
     "best_family": "random_forest",
-    "mean_spearman": 0.69096586660063,
+    "mean_spearman": 0.687297587114228,
     "ci": [
-      0.592273291406051,
-      0.7763347837870482
+      0.5193988773344609,
+      0.8325294407905545
     ],
-    "sd_over_groups": 0.2081973166428276,
+    "sd_over_groups": 0.21216451521778792,
     "best_baseline": "physicochem_volume",
     "baseline_spearman": 0.05446762822663146,
-    "gain_over_baseline": 0.6364982383739985,
+    "gain_over_baseline": 0.6328299588875965,
+    "n_groups_undefined": 0,
     "verdict": "a result",
     "ci_excludes_zero": true
   },
   "R3": {
     "n_groups": 4,
-    "best_arm": "tabular+llr+emb:whole_delta",
-    "best_family": "gradient_boosting",
-    "mean_spearman": 0.4792199951523586,
+    "best_arm": "emb:local_delta_only",
+    "best_family": "random_forest",
+    "mean_spearman": 0.7387973553306587,
     "ci": [
-      0.13878912460568063,
-      0.7126333691752347
+      0.6551025833123335,
+      0.822492127348984
     ],
-    "sd_over_groups": 0.35441033873827293,
+    "sd_over_groups": 0.09713521209003215,
     "best_baseline": "physicochem_volume",
     "baseline_spearman": 0.05446762822663146,
-    "gain_over_baseline": 0.4247523669257271,
+    "gain_over_baseline": 0.6843297271040273,
+    "n_groups_undefined": 0,
     "verdict": "a result",
     "ci_excludes_zero": true
   }

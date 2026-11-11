@@ -4,30 +4,30 @@ abbibench,4fqi_h3,neg_log_kd,tite_seq,normal,structure_anchored,-0.372,65535,655
 abbibench,3gbn_h1,neg_log_kd,tite_seq,normal,structure_anchored,-0.520,1887,1887,yes,7.0,yes,"polarity verified; 11.3% floor-censored, purged to 1673 rows"
 abbibench,3gbn_h9,neg_log_kd,tite_seq,normal,structure_anchored,-0.531,1842,1842,yes,7.0,yes,"polarity verified; 20.2% floor-censored, purged to 1470 rows"
 abbibench,aayl50_LC,neg_log_kd,unknown,normal,structure_anchored,-0.082,11473,11473,no,,yes,"pure light-chain library; admitted to repair the E3 heavy-only vs light-involving mismatch. Caveats: weak rho, and an anti-peptide antigen class unlike A*STAR's folded protein antigens"
-abbibench,aayl52_LC,neg_log_kd,unknown,normal,structure_anchored,-0.112,13324,13324,no,,yes,"pure light-chain library; admitted to repair the E3 heavy-only vs light-involving mismatch. Caveat: anti-peptide antigen class"
-abbibench,aayl51,neg_log_kd,unknown,normal,structure_anchored,-0.166,4320,4320,no,,no,"polarity measured NORMAL but admission not authorised; heavy-only so it does not repair the chain mismatch. Reversible: flip admitted to yes"
-abbibench,1n8z,neg_log_kd,unknown,normal,structure_anchored,-0.264,419,419,no,,no,"polarity measured NORMAL but admission not authorised; heavy-only. Reversible: flip admitted to yes"
+abbibench,aayl52_LC,neg_log_kd,unknown,normal,structure_anchored,-0.112,13324,13324,no,,yes,pure light-chain library; admitted to repair the E3 heavy-only vs light-involving mismatch. Caveat: anti-peptide antigen class
+abbibench,aayl51,neg_log_kd,unknown,normal,structure_anchored,-0.166,4320,4320,no,,no,polarity measured NORMAL but admission not authorised; heavy-only so it does not repair the chain mismatch. Reversible: flip admitted to yes
+abbibench,1n8z,neg_log_kd,unknown,normal,structure_anchored,-0.264,419,419,no,,no,polarity measured NORMAL but admission not authorised; heavy-only. Reversible: flip admitted to yes
 abbibench,aayl49,neg_log_kd,unknown,normal,structure_anchored+abrank_external,-0.213,4312,4312,no,,no,"RESOLVED normal: instrument rho -0.213 and external AbRank cross-check r=+0.90 agree. The apparent clash with aayl49_ML was the instrument misapplied there, not disagreement. Not admitted: 75% of rows sit within 0.6 units of the floor, so within-system ranking signal is weak. Reversible: flip admitted to yes"
 abbibench,aayl49_ML,neg_log_kd,unknown,normal,instrument_inapplicable,0.234,8953,8953,no,,no,"NOT inverted: an ML-designed library, so distance from the parent tracks design effort, not random damage, and the instrument measures design success instead of polarity. Same parent as aayl49 byte-for-byte, yet dominates it at every quantile (median 9.27 vs 8.64, Mann-Whitney p~0); mean score rises monotonically to d=11 then falls. Not admitted: variants are not random with respect to fitness"
 abbibench,5a12_vegf,enrichment,unknown,unverified,instrument_inapplicable,0.417,29981,29981,no,,no,"NOT established as inverted: same rising-with-distance signature as aayl49_ML (bin-mean trend +0.98), consistent with a library engineered to gain VEGF binding, while its 5a12_ang2 sibling off the same antibody reads normal. Also enrichment label family, not poolable with neg_log_kd"
 abbibench,5a12_ang2,enrichment,unknown,normal,structure_anchored,-0.247,944,944,no,,no,"enrichment label family, not poolable with neg_log_kd under the label-compatibility rule"
 abbibench,2fjg,enrichment,unknown,unverified,structure_anchored_undefined,,2223,2223,no,,no,"single-mutant library, so distance from the crystal is constant and the instrument is undefined; also enrichment label family"
 abbibench,g6_LC,enrichment,unknown,unverified,structure_anchored_undefined,,2014,2014,no,,no,"single-mutant library, so the instrument is undefined; also enrichment label family"
-abbibench,1mlc,mixed,unknown,inverted,structure_anchored_undefined,,1229,1229,no,,no,"QUARANTINED: range -4.10 to 10.18 belongs to neither label family; duplicates A*STAR 1mlc; an independent rho of -0.398 agrees it is inverted"
-abbibench,4d5_her2,enrichment,unknown,normal,structure_anchored,-0.234,2080,2080,no,,no,"QUARANTINED; enrichment label family"
-abbibench,1mhp_LC,neg_log_kd,unknown,unclear,structure_anchored,0.013,69,69,no,,no,"QUARANTINED: inverted and a duplicate of A*STAR 1mhp; n=69 and the instrument is flat"
+abbibench,1mlc,mixed,unknown,inverted,structure_anchored_undefined,,1229,1229,no,,no,QUARANTINED: range -4.10 to 10.18 belongs to neither label family; duplicates A*STAR 1mlc; an independent rho of -0.398 agrees it is inverted
+abbibench,4d5_her2,enrichment,unknown,normal,structure_anchored,-0.234,2080,2080,no,,no,QUARANTINED; enrichment label family
+abbibench,1mhp_LC,neg_log_kd,unknown,unclear,structure_anchored,0.013,69,69,no,,no,QUARANTINED: inverted and a duplicate of A*STAR 1mhp; n=69 and the instrument is flat
 astar,1mhp,p_kd,mixed_literature,normal,by_construction,,94,70,no,,yes,"MERGED WITH 2b2x into one group: one measurement table entered twice (93% shared label values, 50 of 51 at identical multiplicity). 47.1% ties"
-astar,2b2x,p_kd,mixed_literature,normal,by_construction,,91,70,no,,yes,"merged with 1mhp as one group; its label set is a strict subset of 1mhp's. 48.6% ties"
-astar,3l5x,p_kd,mixed_literature,normal,by_construction,,36,35,no,,yes,"block-2 CDR-categorical is DEAD here: one distinct value across all 35 rows"
+astar,2b2x,p_kd,mixed_literature,normal,by_construction,,91,70,no,,yes,merged with 1mhp as one group; its label set is a strict subset of 1mhp's. 48.6% ties
+astar,3l5x,p_kd,mixed_literature,normal,by_construction,,36,35,no,,yes,block-2 CDR-categorical is DEAD here: one distinct value across all 35 rows
 astar,3se8,p_kd,mixed_literature,normal,by_construction,,28,28,no,,yes,admitted
-astar,3se9,p_kd,mixed_literature,normal,by_construction,,25,25,no,,yes,"admitted; 24.0% ties"
+astar,3se9,p_kd,mixed_literature,normal,by_construction,,25,25,no,,yes,admitted; 24.0% ties
 astar,1bj1,p_kd,mixed_literature,normal,by_construction,,23,22,no,,yes,"MERGED WITH 1cz8 into one group: one system entered twice (antigen Jaccard 1.000, 5 of 18 mutations are exact reverses)"
 astar,1yy9,p_kd,mixed_literature,normal,by_construction,,19,19,no,,yes,admitted
 astar,1cz8,p_kd,mixed_literature,normal,by_construction,,18,17,no,,yes,merged with 1bj1 as one group
 astar,2bdn,p_kd,mixed_literature,normal,by_construction,,12,12,no,,yes,admitted
 astar,4i77,p_kd,mixed_literature,normal,by_construction,,24,12,yes,1e-11,no,"DETECTION CEILING: 10 of 24 raw rows pinned at exactly 1e-11 M, the tightest value. Purging leaves 8 uncensored rows, below the depth-10 threshold"
 astar,3n85,p_kd,mixed_literature,normal,by_construction,,10,9,no,,no,"depth falls to 9 after collapsing duplicate keys, below the depth-10 threshold"
-astar,1mlc,p_kd,mixed_literature,unverified,none,,29,27,no,,no,"QUARANTINED despite being deep enough; pending Warszawski 2020"
+astar,1mlc,p_kd,mixed_literature,unverified,none,,29,27,no,,no,QUARANTINED despite being deep enough; pending Warszawski 2020
 astar,1nmb,p_kd,mixed_literature,normal,by_construction,,8,8,no,,no,"depth 8, below the depth-10 threshold"
 astar,3g6d,p_kd,mixed_literature,normal,by_construction,,8,8,no,,no,"depth 8, below threshold; also mutates the constant domain at H209/H214, outside the variable-domain language model"
 astar,3be1,p_kd,mixed_literature,normal,by_construction,,6,6,no,,no,"depth 6, below threshold; also one of only two structures where Condition does not index the sequence"
@@ -41,3 +41,16 @@ astar,1xgu,p_kd,mixed_literature,normal,by_construction,,4,4,no,,no,"depth 4, be
 astar,1kip,p_kd,mixed_literature,normal,by_construction,,1,1,no,,no,"depth 1, within-complex rank undefined"
 astar,1kiq,p_kd,mixed_literature,normal,by_construction,,1,1,no,,no,"depth 1, within-complex rank undefined"
 astar,1kir,p_kd,mixed_literature,normal,by_construction,,1,1,no,,no,"depth 1, within-complex rank undefined"
+astar_antigen,1ahw,p_kd,mixed_literature,normal,by_construction,,16,16,no,,yes,admitted
+astar_antigen,1dqj,p_kd,mixed_literature,normal,by_construction,,16,11,no,,yes,admitted; antigen group 1 with 1vfb+3hfm (shared antigen at 5-mer Jaccard >= 0.80)
+astar_antigen,1jrh,p_kd,mixed_literature,normal,by_construction,,55,36,no,,yes,admitted
+astar_antigen,1vfb,p_kd,mixed_literature,normal,by_construction,,12,12,no,,yes,admitted; antigen group 1 with 1dqj+3hfm (shared antigen at 5-mer Jaccard >= 0.80)
+astar_antigen,2jel,p_kd,mixed_literature,normal,by_construction,,44,44,no,,yes,admitted
+astar_antigen,2ny7,p_kd,mixed_literature,normal,by_construction,,11,11,no,,yes,admitted; antigen group 4 with 3idx (shared antigen at 5-mer Jaccard >= 0.80)
+astar_antigen,2nyy,p_kd,mixed_literature,normal,by_construction,,19,19,no,,yes,admitted; antigen group 5 with 2nz9 (shared antigen at 5-mer Jaccard >= 0.80)
+astar_antigen,2nz9,p_kd,mixed_literature,normal,by_construction,,19,19,no,,yes,admitted; antigen group 5 with 2nyy (shared antigen at 5-mer Jaccard >= 0.80)
+astar_antigen,3bn9,p_kd,mixed_literature,normal,by_construction,,27,27,no,,yes,admitted; antigen group 6 with 3nps (shared antigen at 5-mer Jaccard >= 0.80)
+astar_antigen,3hfm,p_kd,mixed_literature,normal,by_construction,,67,42,no,,yes,admitted; antigen group 1 with 1dqj+1vfb (shared antigen at 5-mer Jaccard >= 0.80)
+astar_antigen,3idx,p_kd,mixed_literature,normal,by_construction,,11,11,no,,yes,admitted; antigen group 4 with 2ny7 (shared antigen at 5-mer Jaccard >= 0.80)
+astar_antigen,3nps,p_kd,mixed_literature,normal,by_construction,,27,27,no,,yes,admitted; antigen group 6 with 3bn9 (shared antigen at 5-mer Jaccard >= 0.80)
+astar_antigen,5c6t,p_kd,mixed_literature,normal,by_construction,,12,12,no,,yes,admitted

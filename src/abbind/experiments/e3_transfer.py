@@ -46,7 +46,7 @@ def _align(source: pd.DataFrame, target: pd.DataFrame) -> tuple[pd.DataFrame, pd
     return source.loc[:, shared], target.loc[:, shared]
 
 
-def run(config=None, manifest=None, source_subsample: int | None = 2000,
+def run(config=None, manifest=None, source_subsample: int | None = None,
         reductions=("whole_absolute", "whole_delta", "local_delta"),
         arms: tuple[str, ...] | None = None) -> dict:
     """Transfer every shared arm from AbBiBench to A*STAR.
@@ -57,6 +57,8 @@ def run(config=None, manifest=None, source_subsample: int | None = 2000,
     config = config or load_config()
     manifest = manifest or load_manifest()
     paths.ensure_writable_dirs()
+    if source_subsample is None:
+        source_subsample = config.run("e3")["source_subsample_per_system"]
 
     target = pipeline.load_prepared_astar()
     source = pd.read_parquet(paths.INTERIM / "abbibench.parquet")
@@ -89,8 +91,11 @@ def run(config=None, manifest=None, source_subsample: int | None = 2000,
         Xs_raw = assemble.combine(source_blocks, wanted)
         Xt_raw = assemble.combine(target_blocks, wanted)
         Xs, Xt = _align(Xs_raw, Xt_raw)
-        Xs, _, _ = assemble.impute(Xs)
-        Xt, _, _ = assemble.impute(Xt)
+        # The source is the training data, so its medians fill the target.
+        # Imputing the target from itself would let held-out complexes set the
+        # fill values, which is the one place this pipeline broke its own rule.
+        Xs, source_fills, _ = assemble.impute(Xs)
+        Xt, _, _ = assemble.impute(Xt, source_fills)
         Xs, Xt = _align(Xs, Xt)
 
         source_coef, source_intercept, scaler = models.fit_source(
@@ -102,18 +107,23 @@ def run(config=None, manifest=None, source_subsample: int | None = 2000,
             for adapt, test, name in splits.transfer_split(groups, k, config.seed):
                 if len(test) < 5:
                     continue
-                for lam, label in ((float("inf"), "source_only"),
-                                   (1.0, "transfer"), (0.0, "from_scratch")):
-                    if k == 0 and label != "source_only":
-                        continue
-                    if k and label != "source_only":
-                        stats = models.within_group_normaliser(y_target[adapt], groups[adapt])
-                        y_adapt = models.apply_normaliser(y_target[adapt], groups[adapt], stats)
-                        fit = models.fit_transfer(matrix[adapt], y_adapt, source_coef,
-                                                  source_intercept, scaler, lam)
-                    else:
-                        fit = models.fit_transfer(matrix[:1], y_target[:1], source_coef,
-                                                  source_intercept, scaler, float("inf"))
+                # The source model needs no fitting: lam -> inf is its
+                # coefficients unchanged, so it is built rather than fitted.
+                fitted = {"source_only": (
+                    models.TransferFit(source_coef.copy(), source_intercept,
+                                       float("inf"), scaler), float("inf"))}
+                if k:
+                    stats = models.within_group_normaliser(y_target[adapt], groups[adapt])
+                    y_adapt = models.apply_normaliser(y_target[adapt], groups[adapt], stats)
+                    lam = models.select_transfer_lambda(
+                        matrix[adapt], y_adapt, source_coef, source_intercept, scaler)
+                    fitted["transfer"] = (models.fit_transfer(
+                        matrix[adapt], y_adapt, source_coef, source_intercept,
+                        scaler, lam), lam)
+                    fitted["from_scratch"] = (models.fit_transfer(
+                        matrix[adapt], y_adapt, source_coef, source_intercept,
+                        scaler, 0.0), 0.0)
+                for label, (fit, lam) in fitted.items():
                     predicted = fit.predict(matrix[test])
                     for subset, mask in (("all", np.ones(len(test), bool)),
                                          ("heavy_only", involvement[test] == "heavy_only"),
@@ -124,7 +134,7 @@ def run(config=None, manifest=None, source_subsample: int | None = 2000,
                         index = np.flatnonzero(mask)
                         records.append({
                             "arm": arm, "k": k, "estimator": label, "fold": str(name),
-                            "subset": subset, "n_test": int(mask.sum()),
+                            "subset": subset, "n_test": int(mask.sum()), "lam": lam,
                             "spearman": metrics.spearman(y_target[test][index],
                                                          predicted[index]),
                             "enrichment_at_5": metrics.enrichment_at_k(
@@ -133,8 +143,8 @@ def run(config=None, manifest=None, source_subsample: int | None = 2000,
         log.info("transfer %s done", arm)
 
     table = pd.DataFrame(records)
-    stamp = {"settings_hash": config.settings_hash,
-             "source_subsample_per_system": source_subsample or 0}
+    stamp = artifacts.run_stamp(config.settings_hash,
+                                source_subsample_per_system=source_subsample or 0)
     artifacts.write_table(table, paths.TABLES / "e3_transfer_per_fold.csv", stamp)
 
     summary = (
@@ -142,6 +152,7 @@ def run(config=None, manifest=None, source_subsample: int | None = 2000,
         .agg(n_groups=("spearman", lambda s: int(np.isfinite(s).sum())),
              mean_spearman=("spearman", "mean"),
              sd_spearman=("spearman", "std"),
+             median_lam=("lam", "median"),
              mean_enrichment_at_5=("enrichment_at_5", "mean"))
     )
     artifacts.write_table(summary, paths.TABLES / "e3_transfer_summary.csv", stamp)

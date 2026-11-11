@@ -1,0 +1,162 @@
+{
+  "astar": {
+    "raw_rows": 1401,
+    "antibody_side_rows": 434,
+    "antibody_side_structures": 24,
+    "resolved_rows": 427,
+    "rejected_rows": 7,
+    "rejected_structures": [
+      "3bdy",
+      "3be1"
+    ],
+    "noise_floor": {
+      "rows": 427,
+      "distinct_keys": 366,
+      "duplicate_keys": 55,
+      "agreeing_keys": 13,
+      "conflicting_keys": 42,
+      "replicate_sd_conflicting_only": 0.26809375217983833,
+      "replicate_sd_all_duplicates": 0.22769217925567273,
+      "spread_median": 0.16055499255466454,
+      "spread_max": 1.1492191126553806
+    },
+    "censored_structures": {
+      "4i77": 0.4166666666666667
+    },
+    "censored_rows_purged": 10,
+    "collapsed_rows": 362,
+    "settings_hash": "332b134aa8c2d880",
+    "admitted_rows": 298,
+    "admitted_structures": [
+      "1bj1",
+      "1cz8",
+      "1mhp",
+      "1yy9",
+      "2b2x",
+      "2bdn",
+      "3l5x",
+      "3se8",
+      "3se9"
+    ],
+    "duplicate_measurement_tables": [
+      [
+        "1bj1",
+        "1cz8"
+      ],
+      [
+        "1mhp",
+        "2b2x"
+      ]
+    ],
+    "r5a_units": 7,
+    "r5b_units": 6
+  },
+  "abbibench": {
+    "systems": {
+      "4fqi_h1": {
+        "rows": 63419,
+        "library_type": "combinatorial_biallelic",
+        "frame_used": "germline",
+        "variable_h": 16,
+        "variable_l": 0,
+        "modal_agreement": 0.5625,
+        "floor": 7.0,
+        "polarity_rho": -0.374
+      },
+      "4fqi_h3": {
+        "rows": 7174,
+        "library_type": "combinatorial_biallelic",
+        "frame_used": "germline",
+        "variable_h": 16,
+        "variable_l": 0,
+        "modal_agreement": 0.1875,
+        "floor": 6.0,
+        "polarity_rho": -0.372
+      },
+      "3gbn_h1": {
+        "rows": 1673,
+        "library_type": "combinatorial_biallelic",
+        "frame_used": "germline",
+        "variable_h": 11,
+        "variable_l": 0,
+        "modal_agreement": 0.36363636363636365,
+        "floor": 7.0,
+        "polarity_rho": -0.52
+      },
+      "3gbn_h9": {
+        "rows": 1470,
+        "library_type": "combinatorial_biallelic",
+        "frame_used": "germline",
+        "variable_h": 11,
+        "variable_l": 0,
+        "modal_agreement": 0.2727272727272727,
+        "floor": 7.0,
+        "polarity_rho": -0.531
+      },
+      "aayl50_LC": {
+        "rows": 11472,
+        "library_type": "deep_mutational_scan",
+        "frame_used": "matured",
+        "variable_h": 0,
+        "variable_l": 33,
+        "modal_agreement": 1.0,
+        "floor": 8.217322060404195,
+        "polarity_rho": -0.082
+      },
+      "aayl52_LC": {
+        "rows": 13323,
+        "library_type": "deep_mutational_scan",
+        "frame_used": "matured",
+        "variable_h": 0,
+        "variable_l": 29,
+        "modal_agreement": 1.0,
+        "floor": 8.272919921865746,
+        "polarity_rho": -0.112
+      }
+    },
+    "total_rows": 98531
+  },
+  "provenance": {
+    "timestamp_utc": "2026-11-11T03:47:39+00:00",
+    "commit": "8bf08b24476f21942f08fe82d10986a2e6fdf5b9",
+    "branch": "Secondary_fixes",
+    "python": "3.12.12",
+    "platform": "macOS-26.7.1-arm64-arm-64bit",
+    "seed": 20261109,
+    "raw_data_hash": "89bf51b12a229bb8",
+    "raw_sha256_prefixes": {
+      "AbBiBench/binding_affinity/1mhp_LC_benchmarking_data.csv": "19609658bc63be90",
+      "AbBiBench/binding_affinity/1mlc_benchmarking_data.csv": "b7455794e73086dd",
+      "AbBiBench/binding_affinity/1n8z_benchmarking_data.csv": "2ca138b0c6324b3c",
+      "AbBiBench/binding_affinity/2fjg_benchmarking_data.csv": "2e9827c1b6cedd28",
+      "AbBiBench/binding_affinity/3gbn_h1_benchmarking_data.csv": "aa3071f443c19a91",
+      "AbBiBench/binding_affinity/3gbn_h9_benchmarking_data.csv": "34b58d003206555e",
+      "AbBiBench/binding_affinity/4d5_her2_benchmarking_data_trimmed.csv": "b76308178f61ed7f",
+      "AbBiBench/binding_affinity/4fqi_h1_benchmarking_data.csv": "2c401c2056e4b035",
+      "AbBiBench/binding_affinity/4fqi_h3_benchmarking_data.csv": "b7054a65c9816f08",
+      "AbBiBench/binding_affinity/5a12_ang2_benchmarking_data.csv": "6a597b41c47e4327",
+      "AbBiBench/binding_affinity/5a12_vegf_benchmarking_data.csv": "d6fcb46ce73945ea",
+      "AbBiBench/binding_affinity/aayl49_ML_benchmarking_data.csv": "0b10ebfcba390064",
+      "AbBiBench/binding_affinity/aayl49_benchmarking_data.csv": "478d1f89d28dc862",
+      "AbBiBench/binding_affinity/aayl50_LC_benchmarking_data.csv": "13362d984706b20a",
+      "AbBiBench/binding_affinity/aayl51_benchmarking_data.csv": "fa24948a92ef9680",
+      "AbBiBench/binding_affinity/aayl52_LC_benchmarking_data.csv": "60856de6b2d11d6f",
+      "AbBiBench/binding_affinity/g6_LC_benchmarking_data.csv": "529c8d3e837b5c57",
+      "AbBiBench/complex_structure/1mhp.pdb": "c5102bd972832a95",
+      "AbBiBench/complex_structure/1mhp_hla.pdb": "fcf5a1e70ce840b7",
+      "AbBiBench/complex_structure/1mlc_bae.pdb": "7d792ecab8d9e516",
+      "AbBiBench/complex_structure/1n8z_bac.pdb": "09de02dbb5f9e650",
+      "AbBiBench/complex_structure/2fjg_hlv.pdb": "55afab057c7b2c9d",
+      "AbBiBench/complex_structure/3gbn_hlab.pdb": "16701963540b4f24",
+      "AbBiBench/complex_structure/4fqi_hlab.pdb": "d3a23d95d5a2817c",
+      "AbBiBench/complex_structure/4zff_hld.pdb": "3189a78bcba71527",
+      "AbBiBench/complex_structure/4zfg_hla.pdb": "e91684c81f5961d9",
+      "AbBiBench/complex_structure/AAYL49_bca.pdb": "9ac2d6c286de45c8",
+      "AbBiBench/complex_structure/AAYL50_bca.pdb": "9ac2d6c286de45c8",
+      "AbBiBench/complex_structure/AAYL51_bca.pdb": "b28c848c5d24015d",
+      "AbBiBench/complex_structure/AAYL52_bca.pdb": "bae147c2150054ef",
+      "AbBiBench/metadata.json": "32d95c51193b496d",
+      "NEW_Dataset.xlsx": "83a7f990d0c565b4"
+    }
+  }
+}

@@ -1,2 +1,2 @@
-n_pairs,n_nonzero,min_achievable_p,median_difference,statistic,p_value,settings_hash
-7,7,0.015625,-1.5786815881729126,10.0,0.578125,2f4c5c1724a304a9
+n_pairs,n_nonzero,min_achievable_p,median_difference,statistic,p_value,settings_hash,commit,branch,raw_data_hash
+7,7,0.015625,-1.5786815881729126,10.0,0.578125,332b134aa8c2d880,8bf08b24476f21942f08fe82d10986a2e6fdf5b9,Secondary_fixes,89bf51b12a229bb8

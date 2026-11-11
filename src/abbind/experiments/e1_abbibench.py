@@ -12,9 +12,11 @@ from __future__ import annotations
 import logging
 
 import pandas as pd
+from scipy.stats import spearmanr
 
 from abbind import artifacts, mutations, paths, pipeline, plm, splits
 from abbind.config import load_config, load_manifest
+from abbind.data import abbibench
 from abbind.experiments import evaluate
 from abbind.features import assemble, embeddings
 
@@ -98,11 +100,16 @@ def build_blocks(work: pd.DataFrame, config, manifest, runner=None,
     return blocks
 
 
-def run(config=None, manifest=None, reductions=("local_delta",), families=None,
-        folds: int = 5, r3_threshold: int = 4, subsample: int | None = None,
-        inner_folds: int | None = None, n_candidates: int | None = None,
+def run(config=None, manifest=None, reductions=None, families=None,
+        folds: int | None = None, subsample: int | None = None,
+        inner_folds: int | None = None,
+        n_candidates: int | None = None,
         arms: tuple[str, ...] | None = None, aggregate: bool = True) -> dict:
     """Run R1, R2 and R3 for every arm and family.
+
+    Every run setting defaults to ``config.run("e1")`` rather than to a literal,
+    so this reproduces the committed tables with no arguments. Pass 0 for
+    ``subsample`` to use every row.
 
     ``subsample`` caps rows per system and is recorded in the result, so a number
     can never be read as coming from the full data. It also rebalances training,
@@ -120,8 +127,12 @@ def run(config=None, manifest=None, reductions=("local_delta",), families=None,
     manifest = manifest or load_manifest()
     paths.ensure_writable_dirs()
     families = families or list(config.families)
-    inner_folds = config.inner_folds if inner_folds is None else inner_folds
-    n_candidates = config.n_candidates if n_candidates is None else n_candidates
+    settings = config.run("e1")
+    reductions = tuple(settings["reductions"]) if reductions is None else reductions
+    folds = settings["folds"] if folds is None else folds
+    subsample = settings["subsample_per_system"] if subsample is None else subsample
+    inner_folds = settings["inner_folds"] if inner_folds is None else inner_folds
+    n_candidates = settings["n_candidates"] if n_candidates is None else n_candidates
 
     work = pd.read_parquet(paths.INTERIM / "abbibench.parquet")
     manifest.assert_admitted("abbibench", work["system"].unique())
@@ -143,12 +154,16 @@ def run(config=None, manifest=None, reductions=("local_delta",), families=None,
         "R1": list(splits.random_split(len(work), folds, config.seed)),
         "R2": list(splits.unseen_combination_split(work["muts"], folds, config.seed)),
     }
-    train, test = splits.unseen_order_split(work["n_mut"], r3_threshold)
-    rungs["R3"] = [(train, test)]
+    thresholds = splits.order_thresholds(
+        work["n_mut"], groups, config.r3_threshold_quantile,
+        config.r3_min_train_rows, config.r3_min_test_rows)
+    log.info("R3 per-system thresholds: %s", thresholds)
+    rungs["R3"] = [splits.unseen_order_split(work["n_mut"], groups, thresholds)]
 
-    stamp = {"settings_hash": config.settings_hash,
-             "subsample_per_system": subsample or 0,
-             "folds": folds, "inner_folds": inner_folds, "n_candidates": n_candidates}
+    stamp = artifacts.run_stamp(
+        config.settings_hash, subsample_per_system=subsample or 0, folds=folds,
+        inner_folds=inner_folds, n_candidates=n_candidates,
+        r3_thresholds=";".join(f"{k}<={v}" for k, v in sorted(thresholds.items())))
     # The run parameters are in the directory name, so a checkpoint written under
     # one setting can never be resumed under another.
     # The reduction set is deliberately not in the key: an arm names the blocks
@@ -162,8 +177,8 @@ def run(config=None, manifest=None, reductions=("local_delta",), families=None,
 
     records = []
     for rung, pairs in rungs.items():
-        named = [(tr, te, f"{rung}-fold{i}") for i, (tr, te) in enumerate(pairs)]
         # The metric groups by system, not by fold: the ranking is within-complex.
+        folds_named = [(tr, te, f"{rung}:{i}") for i, (tr, te) in enumerate(pairs)]
         for arm, wanted in arm_spec.items():
             target = checkpoints / f"{rung}_{arm.replace(':', '-')}.csv"
             if target.is_file():
@@ -172,9 +187,9 @@ def run(config=None, manifest=None, reductions=("local_delta",), families=None,
                 continue
             X = assemble.combine(blocks, wanted)
             table = evaluate.evaluate_folds(
-                X, y, groups, [(tr, te, f"{rung}:{i}") for i, (tr, te, _) in enumerate(named)],
-                families, config.seed, inner_folds=inner_folds,
-                n_candidates=n_candidates, k_values=config.topk,
+                X, y, groups, folds_named, families, config.seed,
+                inner_folds=inner_folds, n_candidates=n_candidates,
+                k_values=config.topk, min_group_for_topk=config.min_depth_topk,
             )
             if table.empty:
                 continue
@@ -198,8 +213,9 @@ def run(config=None, manifest=None, reductions=("local_delta",), families=None,
     artifacts.write_table(summary, paths.TABLES / "e1_abbibench_summary.csv", stamp)
 
     everything = assemble.combine(blocks, list(blocks))
-    baselines = evaluate.evaluate_baselines(everything, y, groups, BASELINES,
-                                            k_values=config.topk)
+    baselines = evaluate.evaluate_baselines(
+        everything, y, groups, BASELINES, k_values=config.topk,
+        min_group_for_topk=config.min_depth_topk)
     artifacts.write_table(baselines, paths.TABLES / "e1_abbibench_baselines.csv", stamp)
     baseline_summary = evaluate.summarise(
         baselines, by=("baseline",), resamples=config.bootstrap_resamples, seed=config.seed
@@ -207,12 +223,32 @@ def run(config=None, manifest=None, reductions=("local_delta",), families=None,
     artifacts.write_table(baseline_summary,
                           paths.TABLES / "e1_abbibench_baseline_summary.csv", stamp)
 
+    peeking = pd.concat(
+        [evaluate.evaluate_peeking_baselines(
+            work["muts"], y, groups,
+            [(tr, te, f"{rung}:{i}") for i, (tr, te) in enumerate(pairs)],
+            k_values=config.topk, min_group_for_topk=config.min_depth_topk,
+        ).assign(rung=rung) for rung, pairs in rungs.items()],
+        ignore_index=True)
+    artifacts.write_table(peeking, paths.TABLES / "e1_abbibench_peeking_baselines.csv",
+                          stamp)
+    peeking_summary = evaluate.summarise(
+        peeking, by=("rung", "baseline"), resamples=config.bootstrap_resamples,
+        seed=config.seed)
+    artifacts.write_table(peeking_summary,
+                          paths.TABLES / "e1_abbibench_peeking_summary.csv", stamp)
+
     leak = pipeline.leakage_probe_table(blocks, work["system"])
     artifacts.write_table(leak.reset_index(names="feature"),
                           paths.TABLES / "e1_leakage_probe.csv", stamp)
 
+    ceiling = antigen_subtype_ceiling()
+    artifacts.write_table(pd.DataFrame([ceiling]),
+                          paths.TABLES / "e1_r4_ceiling.csv", stamp)
+
     return {"per_fold": combined, "summary": summary, "baselines": baseline_summary,
-            "leakage": leak, "n_rows": len(work), "subsample": subsample}
+            "peeking_baselines": peeking_summary, "leakage": leak,
+            "n_rows": len(work), "subsample": subsample}
 
 
 def antigen_subtype_ceiling() -> dict:
@@ -222,10 +258,6 @@ def antigen_subtype_ceiling() -> dict:
     feature here is antibody-only, so a model trained on one predicts the other
     identically. The score is pinned to this correlation, a property of the data.
     """
-    from scipy.stats import spearmanr
-
-    from abbind.data import abbibench
-
     h1 = abbibench.load_system_table("4fqi_h1")
     h3 = abbibench.load_system_table("4fqi_h3")
     merged = h1.merge(h3, on="heavy_chain_seq", suffixes=("_h1", "_h3"))

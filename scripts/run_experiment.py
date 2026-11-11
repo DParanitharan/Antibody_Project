@@ -29,10 +29,20 @@ def main() -> None:
     parser.add_argument("--experiment", required=True, choices=sorted(RUNNERS))
     parser.add_argument("--quick", action="store_true",
                         help="smaller inner search, for a wiring check only")
+    # E1 checkpoints per (rung, arm), so several processes can take disjoint
+    # slices of the grid and a final pass with neither flag writes the tables.
+    parser.add_argument("--arms", help="comma-separated arm slice (e1 only)")
+    parser.add_argument("--no-aggregate", action="store_true",
+                        help="skip the combined tables (e1 only)")
     args = parser.parse_args()
     logging.basicConfig(level=logging.INFO, format="%(message)s")
 
     kwargs = {"quick": True} if (args.quick and args.experiment == "e2") else {}
+    if args.experiment == "e1":
+        if args.arms:
+            kwargs["arms"] = tuple(args.arms.split(","))
+        if args.no_aggregate:
+            kwargs["aggregate"] = False
     result = RUNNERS[args.experiment](**kwargs)
     for key, value in result.items():
         if hasattr(value, "to_string"):

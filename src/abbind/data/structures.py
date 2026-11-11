@@ -6,6 +6,7 @@ always passed in, never assumed: ``1cz8`` is ``Y``/``X``/``V``.
 """
 from __future__ import annotations
 
+import re
 import urllib.request
 from collections import defaultdict
 from pathlib import Path
@@ -21,6 +22,7 @@ _THREE_TO_ONE = {
     "TYR": "Y", "VAL": "V",
 }
 RCSB_URL = "https://files.rcsb.org/download/{pdb_id}.pdb"
+_PDB_ID = re.compile(r"^[0-9A-Za-z]{4}$")
 CONTACT_CUTOFF = 4.5
 
 
@@ -101,6 +103,8 @@ def fetch_pdb(pdb_id: str, cache=None) -> Path:
     Written to the cache, not ``data/raw``: raw is read-only input obtained per
     the README, and these are derived by a network call.
     """
+    if not _PDB_ID.match(pdb_id):
+        raise ValueError(f"not a PDB accession: {pdb_id!r}")
     cache = Path(cache or paths.PDB_CACHE)
     cache.mkdir(parents=True, exist_ok=True)
     target = cache / f"{pdb_id.lower()}.pdb"

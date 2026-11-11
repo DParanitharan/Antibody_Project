@@ -36,14 +36,25 @@ def position_set(muts: str) -> frozenset:
     return frozenset((chain, position) for chain, position, _, _ in parse_tokens(muts))
 
 
+def combination_key(muts: str) -> str:
+    """A canonical, process-stable name for one mutated-position combination.
+
+    Built as text rather than with ``hash()``: Python salts string hashing per
+    process, so a hash-keyed fold assignment silently differs between runs of
+    the same seed.
+    """
+    return ";".join(f"{chain}:{position}"
+                    for chain, position in sorted(position_set(muts)))
+
+
 def unseen_combination_split(muts, folds: int, seed: int) -> Iterator:
     """R2. Whole mutation-position combinations are held out.
 
     Grouping on the position set, not the full variant, leaves single positions
     in training: the sites are known, the combination is new.
     """
-    keys = np.array([hash(position_set(m)) for m in muts])
-    unique = np.unique(keys)
+    keys = [combination_key(m) for m in muts]
+    unique = sorted(set(keys))
     rng = np.random.default_rng(seed)
     assignment = dict(zip(unique, rng.permutation(len(unique)) % folds, strict=True))
     fold_of = np.array([assignment[k] for k in keys])
@@ -51,13 +62,39 @@ def unseen_combination_split(muts, folds: int, seed: int) -> Iterator:
         yield np.flatnonzero(fold_of != fold), np.flatnonzero(fold_of == fold)
 
 
-def unseen_order_split(n_mut, threshold: int) -> tuple[np.ndarray, np.ndarray]:
-    """R3. Train at or below ``threshold`` mutations, test strictly above.
+def order_thresholds(n_mut, systems, quantile: float = 0.5,
+                     min_train: int = 100, min_test: int = 50) -> dict:
+    """Per-system mutation-count thresholds for R3, and who qualifies.
 
-    One split, not a cross-validation: there is one direction to extrapolate in.
+    A single global threshold let a library whose variants stop at three
+    mutations supply training rows and no test rows at all, so most of R3's
+    training set came from systems it could never be scored on. A system that
+    cannot supply both sides is excluded from the rung outright.
     """
     counts = _as_array(n_mut)
-    return np.flatnonzero(counts <= threshold), np.flatnonzero(counts > threshold)
+    labels = _as_array(systems)
+    out = {}
+    for name in sorted(pd.unique(labels)):
+        own = counts[labels == name]
+        threshold = int(np.quantile(own, quantile))
+        if (own <= threshold).sum() >= min_train and (own > threshold).sum() >= min_test:
+            out[str(name)] = threshold
+    return out
+
+
+def unseen_order_split(n_mut, systems, thresholds: dict) -> tuple[np.ndarray, np.ndarray]:
+    """R3. Each qualifying system trains on its own low-order variants.
+
+    One split, not a cross-validation: there is one direction to extrapolate in.
+    Rows from a system with no threshold appear on neither side, so a library
+    that cannot be tested cannot quietly become the training set either.
+    """
+    counts = _as_array(n_mut)
+    labels = _as_array(systems)
+    limit = np.array([thresholds.get(str(name), -1) for name in labels])
+    eligible = limit >= 0
+    return (np.flatnonzero(eligible & (counts <= limit)),
+            np.flatnonzero(eligible & (counts > limit)))
 
 
 def leave_one_group_out(groups) -> Iterator[tuple[np.ndarray, np.ndarray, object]]:

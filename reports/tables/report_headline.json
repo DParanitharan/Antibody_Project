@@ -12,6 +12,7 @@
     "best_baseline": "physicochem_volume",
     "baseline_spearman": 0.11553862383138723,
     "gain_over_baseline": 0.293919193071862,
+    "n_groups_undefined": 0,
     "verdict": "a result",
     "ci_excludes_zero": true
   },
@@ -28,6 +29,7 @@
     "best_baseline": "blosum62",
     "baseline_spearman": 0.0826774852865001,
     "gain_over_baseline": 0.3679916172333601,
+    "n_groups_undefined": 0,
     "verdict": "a result",
     "ci_excludes_zero": true
   }
