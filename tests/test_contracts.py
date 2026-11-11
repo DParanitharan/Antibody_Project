@@ -12,7 +12,8 @@ import numpy as np
 import pandas as pd
 import pytest
 
-from abbind.data import astar, grouping
+from abbind import artifacts
+from abbind.data import astar, grouping, structures
 from abbind.features import assemble
 
 
@@ -341,3 +342,89 @@ def test_the_blocker_really_blocks():
     result = _import_without_torch(("abbind.plm",))
     assert result.returncode != 0
     assert "blocked: torch" in result.stderr
+
+
+class TestCensoringPurgeIsShared:
+    """One implementation, so the antigen arm cannot be gated differently."""
+
+    def _frame(self):
+        # 10 of 24 rows pinned at the tightest value, the 4i77 signature.
+        pinned = [1e-11] * 10 + [10 ** -(9 + i / 20) for i in range(14)]
+        clean = [10 ** -(9 + i / 20) for i in range(12)]
+        return pd.DataFrame({
+            "pdb": ["pinned"] * 24 + ["clean"] * 12,
+            "affinity_molar": pinned + clean,
+            "pkd": [-np.log10(v) for v in pinned + clean],
+        })
+
+    def test_a_detection_ceiling_is_purged_and_named(self):
+        kept, flagged = astar.purge_censored(self._frame(), 0.25)
+        assert set(flagged) == {"pinned"}
+        assert (kept["pdb"] == "pinned").sum() == 14
+        assert (kept["pdb"] == "clean").sum() == 12
+
+    def test_a_clean_structure_keeps_every_row(self):
+        frame = self._frame()
+        frame = frame[frame["pdb"] == "clean"]
+        kept, flagged = astar.purge_censored(frame, 0.25)
+        assert not flagged and len(kept) == len(frame)
+
+    def test_the_purge_can_fail_to_fire_when_the_threshold_is_raised(self):
+        _, flagged = astar.purge_censored(self._frame(), 0.95)
+        assert not flagged
+
+
+class TestAntigenSideGrouping:
+    """Accessions are not independent units; the antigen arm must cluster too."""
+
+    def test_a_shared_antigen_collapses_several_accessions_into_one_group(self):
+        lysozyme = "KVFGRCELAAAMKRHGLDNYRGYSLGNWVCAAKFESNFNTQATNRNTDGSTDYGILQINSR"
+        other = "MQIFVKTLTGKTITLEVEPSDTIENVKAKIQDKEGIPPDQQRLIFAGKQLEDGRTLSDYNI"
+        sequences = {"1dqj": lysozyme, "1vfb": lysozyme, "3hfm": lysozyme,
+                     "5c6t": other}
+        clusters = grouping.cluster(sequences, 5, 0.80)
+        assert len({clusters["1dqj"], clusters["1vfb"], clusters["3hfm"]}) == 1
+        assert clusters["5c6t"] != clusters["1dqj"]
+        assert len(set(clusters.values())) == 2
+
+    def test_unrelated_antigens_stay_apart(self):
+        sequences = {"a": "ACDEFGHIKLMNPQRSTVWY" * 3, "b": "WYTVSRQPNMLKIHGFEDCA" * 3}
+        assert len(set(grouping.cluster(sequences, 5, 0.80).values())) == 2
+
+
+class TestProvenanceStamp:
+    def test_every_table_can_name_its_code_and_data(self):
+        stamp = artifacts.run_stamp("abc123", folds=3)
+        assert stamp["settings_hash"] == "abc123"
+        assert stamp["folds"] == 3
+        assert set(stamp) >= {"settings_hash", "commit", "branch", "raw_data_hash"}
+        assert stamp["raw_data_hash"]
+
+    def test_the_stamp_reaches_the_file_as_columns(self, tmp_path):
+        target = artifacts.write_table(
+            pd.DataFrame({"x": [1, 2]}), tmp_path / "t.csv",
+            artifacts.run_stamp("abc123"))
+        written = pd.read_csv(target)
+        assert (written["commit"] == artifacts.head_commit()[0]).all()
+        assert (written["settings_hash"] == "abc123").all()
+
+    def test_an_atomic_write_leaves_nothing_behind_when_it_fails(self, tmp_path):
+        def explode(path):
+            path.write_text("partial")
+            raise RuntimeError("boom")
+
+        with pytest.raises(RuntimeError):
+            artifacts.atomic_write(tmp_path / "out.csv", explode)
+        assert not (tmp_path / "out.csv").exists()
+        assert list(tmp_path.iterdir()) == []
+
+
+class TestStructureFetchValidatesItsInput:
+    def test_a_four_character_accession_is_required(self):
+        for bad in ("../etc/passwd", "1mhp/../x", "", "toolong", "1m hp"):
+            with pytest.raises(ValueError, match="not a PDB accession"):
+                structures.fetch_pdb(bad)
+
+    def test_a_cached_structure_is_returned_without_a_download(self, tmp_path):
+        (tmp_path / "1abc.pdb").write_text("HEADER\n")
+        assert structures.fetch_pdb("1abc", cache=tmp_path).name == "1abc.pdb"

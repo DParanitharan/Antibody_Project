@@ -5,6 +5,7 @@ hand-authored inputs rather than data, so there is no network and no dataset.
 """
 from __future__ import annotations
 
+import dataclasses
 import pathlib
 
 import pytest
@@ -29,18 +30,39 @@ class TestConfig:
         assert config.families
         assert config.min_depth >= 1
 
-    def test_every_key_is_read_by_code(self):
-        """A config key that no code reads is a decision that is not in force."""
+    @pytest.mark.parametrize("path", [p for p, _ in _leaves(
+        yaml.safe_load(paths.DEFAULT_CONFIG.read_text()))])
+    def test_removing_any_key_breaks_loading(self, tmp_path, path):
+        """Every key is read by the loader, proven by deleting it.
+
+        The previous version of this check grepped ``src/`` for the key name.
+        Every key must appear in the loader to be parsed at all, so it could
+        never fail, and it was hiding two settings nothing consumed.
+        """
+        raw = yaml.safe_load(paths.DEFAULT_CONFIG.read_text())
+        parent = raw
+        for step in path[:-1]:
+            parent = parent[step]
+        del parent[path[-1]]
+        bad = tmp_path / "missing.yaml"
+        bad.write_text(yaml.safe_dump(raw))
+        with pytest.raises((KeyError, TypeError, ValueError)):
+            load_config(bad)
+
+    def test_every_parsed_setting_is_used_somewhere(self):
+        """A setting the loader parses and nothing reads is not in force."""
         config = load_config()
         source = "\n".join(
-            p.read_text() for p in pathlib.Path(paths.ROOT / "src").rglob("*.py")
+            path.read_text()
+            for path in pathlib.Path(paths.ROOT / "src").rglob("*.py")
+            if path.name != "config.py"
         )
-        unread = [
-            ".".join(path)
-            for path, _ in _leaves(config.raw)
-            if f'"{path[-1]}"' not in source and f"'{path[-1]}'" not in source
+        unused = [
+            field.name
+            for field in dataclasses.fields(config)
+            if field.name != "raw" and field.name not in source
         ]
-        assert not unread, f"config keys not read by any code: {unread}"
+        assert not unused, f"settings parsed but never read: {unused}"
 
     def test_unsupported_value_is_rejected(self, tmp_path):
         raw = yaml.safe_load(paths.DEFAULT_CONFIG.read_text())
@@ -63,7 +85,8 @@ class TestConfig:
         config = load_config()
         text = (paths.CONFIG / "preregistration.md").read_text()
         assert f"**{config.min_effect_size:.2f}**" in text or "0.10" in text
-        assert str(config.r3_threshold) in text or "0.20" in text
+        assert str(config.r3_min_spearman) in text or "0.20" in text
+        assert str(config.min_depth_topk) in text or "20" in text
 
 
 class TestManifest:
