@@ -279,6 +279,21 @@ def censored_structures(resolved: pd.DataFrame, share: float) -> dict[str, float
     return out
 
 
+def purge_censored(resolved: pd.DataFrame, share: float) -> tuple[pd.DataFrame, dict]:
+    """Drop rows pinned at a structure's detection limit. -> (kept, flagged).
+
+    One implementation for both arms: the antigen side was gated on depth alone
+    while the antibody side purged, which is the same data defect treated two
+    different ways.
+    """
+    flagged = censored_structures(resolved, share)
+    kept = resolved
+    for pdb in flagged:
+        tightest = kept.loc[kept["pdb"] == pdb, "affinity_molar"].min()
+        kept = kept[~((kept["pdb"] == pdb) & (kept["affinity_molar"] == tightest))]
+    return kept.reset_index(drop=True), flagged
+
+
 def collapse_duplicates(resolved: pd.DataFrame) -> pd.DataFrame:
     """One row per `(pdb, condition)`, averaging pKd. Run `noise_floor` first."""
     carried = {

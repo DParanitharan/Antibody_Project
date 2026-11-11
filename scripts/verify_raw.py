@@ -18,7 +18,7 @@ def main() -> int:
     digests = {str(p.relative_to(paths.RAW)): artifacts.file_sha256(p) for p in files}
     target = paths.RAW_CHECKSUMS
     if not target.is_file():
-        artifacts._atomic_replace(target, lambda p: p.write_text(
+        artifacts.atomic_write(target, lambda p: p.write_text(
             "\n".join(f"{v}  {k}" for k, v in digests.items()) + "\n"))
         logging.info("wrote %d checksums to %s", len(digests), target)
         return 0

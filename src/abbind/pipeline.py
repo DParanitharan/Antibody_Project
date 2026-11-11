@@ -7,9 +7,6 @@ missing from a later count with no way to find out why.
 from __future__ import annotations
 
 import json
-import platform
-import sys
-from datetime import UTC, datetime
 
 import numpy as np
 import pandas as pd
@@ -61,14 +58,9 @@ def prepare_astar(config=None, manifest=None) -> dict:
 
     report["noise_floor"] = astar.noise_floor(resolved)
 
-    censored = astar.censored_structures(resolved, config.censoring_share)
-    report["censored_structures"] = censored
     before = len(resolved)
-    for pdb, _ in censored.items():
-        tightest = resolved.loc[resolved["pdb"] == pdb, "affinity_molar"].min()
-        resolved = resolved[
-            ~((resolved["pdb"] == pdb) & (resolved["affinity_molar"] == tightest))
-        ]
+    resolved, censored = astar.purge_censored(resolved, config.censoring_share)
+    report["censored_structures"] = censored
     report["censored_rows_purged"] = before - len(resolved)
 
     collapsed = astar.collapse_duplicates(resolved)
@@ -97,7 +89,7 @@ def prepare_astar(config=None, manifest=None) -> dict:
     report["r5a_units"] = int(work["system_group"].nunique())
     report["r5b_units"] = int(work["antigen_group"].nunique())
 
-    stamp = {"settings_hash": config.settings_hash}
+    stamp = artifacts.run_stamp(config.settings_hash)
     artifacts.write_parquet(_json_columns(work, ("vh_cdr", "vl_cdr")),
                             paths.INTERIM / "astar.parquet")
     artifacts.write_table(rejected, paths.TABLES / "astar_rejected_rows.csv", stamp)
@@ -143,7 +135,7 @@ def prepare_abbibench(config=None, manifest=None, frame_name: str = "germline") 
     artifacts.write_table(
         pd.DataFrame(report["systems"]).T.reset_index(names="system"),
         paths.TABLES / "abbibench_systems.csv",
-        {"settings_hash": config.settings_hash},
+        artifacts.run_stamp(config.settings_hash),
     )
     return report
 
@@ -213,56 +205,10 @@ def build_tabular_blocks(work: pd.DataFrame, contacts, include_cdr: bool,
     return blocks
 
 
-def _head_commit() -> tuple[str, str]:
-    """Read the current commit and branch by parsing ``.git`` as files.
-
-    Deliberately not a ``git`` subprocess: this also works in an exported tree
-    with no git binary present.
-    """
-    git_dir = paths.ROOT / ".git"
-    head = git_dir / "HEAD"
-    if not head.is_file():
-        return "unavailable", "unavailable"
-    text = head.read_text().strip()
-    if not text.startswith("ref:"):
-        return text, "detached"
-    ref = text.split(" ", 1)[1].strip()
-    branch = ref.rsplit("/", 1)[-1]
-    ref_file = git_dir / ref
-    if ref_file.is_file():
-        return ref_file.read_text().strip(), branch
-    packed = git_dir / "packed-refs"
-    if packed.is_file():
-        for line in packed.read_text().splitlines():
-            if line.endswith(f" {ref}"):
-                return line.split(" ", 1)[0], branch
-    return "unavailable", branch
-
-
 def provenance(config=None) -> dict:
-    """A stamp tying every number to the code, data and settings that made it.
-
-    Without it a results table cannot be re-derived or matched to a commit.
-    """
-    import hashlib
-
+    """A stamp tying every number to the code, data and settings that made it."""
     config = config or load_config()
-    commit, branch = _head_commit()
-    digests = {}
-    for path in sorted(paths.RAW.rglob("*")):
-        if path.is_file() and not path.name.startswith("."):
-            digests[str(path.relative_to(paths.RAW))] = hashlib.sha256(
-                path.read_bytes()
-            ).hexdigest()[:16]
-    return {
-        "timestamp_utc": datetime.now(UTC).isoformat(timespec="seconds"),
-        "commit": commit,
-        "branch": branch,
-        "python": sys.version.split()[0],
-        "platform": platform.platform(),
-        "seed": config.seed,
-        "raw_sha256_prefixes": digests,
-    }
+    return artifacts.provenance(config.seed)
 
 
 def leakage_probe_table(blocks: dict, systems) -> pd.DataFrame:
@@ -293,8 +239,3 @@ def subsample_index(frame, column, cap, seed):
     return frame.index[frame.index.isin(set(keep))]
 
 
-def subsample_per_group(frame, column, cap, seed):
-    """Cap rows per group. Avoids groupby.apply, which drops the grouping column."""
-    if not cap:
-        return frame
-    return frame.loc[subsample_index(frame, column, cap, seed)].reset_index(drop=True)

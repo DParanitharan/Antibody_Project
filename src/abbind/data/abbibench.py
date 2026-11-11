@@ -15,6 +15,7 @@ from dataclasses import dataclass
 
 import numpy as np
 import pandas as pd
+from scipy.stats import spearmanr
 
 from abbind import paths
 from abbind.data.structures import chain_sequences
@@ -196,8 +197,6 @@ def polarity_rho(system: str, metadata: dict | None = None) -> float:
     library distance tracks design effort rather than damage, so a positive value
     means the instrument declines to answer, never that labels are inverted.
     """
-    from scipy.stats import spearmanr
-
     resolved = resolve_system(system, metadata)
     table = load_system_table(system)
     kept = table[table["binding_score"] > resolved.floor]
@@ -216,8 +215,6 @@ def polarity_audit(systems=None, metadata: dict | None = None) -> pd.DataFrame:
     least ``MIN_BIN`` rows. Random variants trend negative; a designed library
     trends positive, marking the reading inapplicable rather than inverted.
     """
-    from scipy.stats import spearmanr
-
     metadata = metadata or load_metadata()
     systems = sorted(systems or available_systems())
     rows = []
