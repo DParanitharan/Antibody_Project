@@ -1,18 +1,19 @@
 {
   "antigen": {
-    "n_groups": 13,
-    "best_arm": "emb:whole_absolute_only",
-    "best_family": "gradient_boosting",
-    "mean_spearman": 0.38953468306282446,
+    "n_groups": 8,
+    "best_arm": "tabular+emb:whole_absolute",
+    "best_family": "random_forest",
+    "mean_spearman": 0.1640605508930699,
     "ci": [
-      0.23214203214869872,
-      0.5359825330412938
+      -0.036459029142883355,
+      0.3669904281318731
     ],
-    "sd_over_groups": 0.30149650506916437,
-    "best_baseline": "mutation_count",
-    "baseline_spearman": 0.1681248371725102,
-    "gain_over_baseline": 0.22140984589031426,
-    "verdict": "a result",
-    "ci_excludes_zero": true
+    "sd_over_groups": 0.3162284686491189,
+    "best_baseline": "blosum62",
+    "baseline_spearman": 0.129113527624797,
+    "gain_over_baseline": 0.0349470232682729,
+    "n_groups_undefined": 0,
+    "verdict": "within noise",
+    "ci_excludes_zero": false
   }
 }
