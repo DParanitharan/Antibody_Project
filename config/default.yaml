@@ -1,6 +1,8 @@
 # Run settings. Values that determine a result live here, not in a script.
-# Anything changed here changes the embedding cache key, so stale vectors stop
-# matching instead of being silently reused.
+# The embedding cache is keyed separately, on (reduction, model id, checkpoint,
+# layer, pooling, row count, neighbourhood) -- so changing a setting here does
+# NOT invalidate it, and changing a setting that alters a sequence or the model
+# identity does.
 
 seed: 20261109
 
@@ -11,7 +13,8 @@ astar:
   # to be stable. Sets which structures reach R5a at all.
   min_depth: 10
   # Top-k enrichment needs more candidates than Spearman does; a different
-  # threshold on purpose, not a rounding of the same one.
+  # threshold on purpose, not a rounding of the same one. Enforced in the
+  # metric layer: a smaller group reports no top-k rather than a meaningless one.
   min_depth_topk: 20
   # Duplicate (PDB, Condition) keys collapse by mean pKd. The 42 keys that
   # disagree are the only replicate information the dataset contains, so their
@@ -20,6 +23,7 @@ astar:
   # A pile-up at the tightest measurable affinity is a censored assay limit,
   # not a measurement, and censored rows are all tied at the end of the scale
   # that matters most. Purged when a structure's modal extreme exceeds this.
+  # Applied to the antigen-side arm on the same terms.
   censoring_share: 0.25
 
 abbibench:
@@ -70,15 +74,49 @@ features:
 models:
   families: [elastic_net, random_forest, gradient_boosting]
   reference: lambdamart
-  inner_folds: 5
-  n_candidates: 20
+
+# Per-experiment run settings. These were command-line arguments once, which
+# meant the committed tables could not be reproduced from any entry point.
+# `make e1` now replays the run that wrote them.
+runs:
+  e1:
+    # Caps rows per system. Also rebalances training: without it one system is
+    # 64% of the rows while the metric averages over six.
+    subsample_per_system: 1500
+    folds: 3
+    # All three, not the single reduction the function once defaulted to: the
+    # committed tables carry twelve arms, which needs every reduction built.
+    reductions: [whole_absolute, whole_delta, local_delta]
+    inner_folds: 3
+    n_candidates: 8
+  e2:
+    inner_folds: 5
+    n_candidates: 20
+  e3:
+    source_subsample_per_system: 2000
+  e5:
+    subsample_per_system: 1500
+    folds: 3
+  e6:
+    inner_folds: 3
+    n_candidates: 8
 
 evaluation:
   # Pre-registered in config/preregistration.md. Repeated here because the code
   # reads these, and a threshold that lives only in prose is not enforced.
   aggregation: unweighted_mean_over_groups
   min_effect_size: 0.10
-  r3_threshold: 0.20
+  # R3's threshold is per system, taken at this quantile of that system's own
+  # mutation counts. A single global count let two libraries whose variants stop
+  # at three mutations supply 82% of the training rows and no test rows at all.
+  r3_threshold_quantile: 0.5
+  # A system that cannot supply both sides is excluded from R3 entirely, rather
+  # than training a model it can never be scored against.
+  r3_min_train_rows: 100
+  r3_min_test_rows: 50
+  # The Spearman on held-out higher-order variants that counts as successful
+  # extrapolation.
+  r3_min_spearman: 0.20
   bh_q: 0.05
   bootstrap_resamples: 2000
   topk: [5, 10]

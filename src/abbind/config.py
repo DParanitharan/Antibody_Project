@@ -18,6 +18,17 @@ import yaml
 from abbind import paths
 from abbind.artifacts import settings_hash
 
+# Named per experiment rather than read lazily, so a missing or misspelt run
+# setting fails at load rather than halfway through a run.
+RUN_SETTINGS = {
+    "e1": ("subsample_per_system", "folds", "inner_folds", "n_candidates",
+           "reductions"),
+    "e2": ("inner_folds", "n_candidates"),
+    "e3": ("source_subsample_per_system",),
+    "e5": ("subsample_per_system", "folds"),
+    "e6": ("inner_folds", "n_candidates"),
+}
+
 MANIFEST_COLUMNS = {
     "dataset", "system", "label_type", "assay", "polarity", "polarity_method",
     "polarity_rho", "depth_raw", "depth_dedup", "censored", "floor_value",
@@ -40,10 +51,6 @@ class PLMSpec:
     layer: str
     pooling: str
 
-    def key(self, sequence_hash: str) -> str:
-        return settings_hash(sequence_hash, self.model_id, self.checkpoint,
-                             self.layer, self.pooling)
-
 
 @dataclass(frozen=True)
 class RunConfig:
@@ -53,7 +60,6 @@ class RunConfig:
     min_depth_topk: int
     censoring_share: float
     purge_floor: bool
-    mutation_reference: str
     kmer: int
     group_threshold: float
     antibody: PLMSpec
@@ -63,11 +69,12 @@ class RunConfig:
     neighbourhood: int
     include_chain_indicators: bool
     families: tuple[str, ...]
-    reference_model: str
-    inner_folds: int
-    n_candidates: int
+    runs: dict
     min_effect_size: float
-    r3_threshold: float
+    r3_threshold_quantile: float
+    r3_min_train_rows: int
+    r3_min_test_rows: int
+    r3_min_spearman: float
     bh_q: float
     bootstrap_resamples: int
     topk: tuple[int, ...]
@@ -77,6 +84,10 @@ class RunConfig:
     @property
     def settings_hash(self) -> str:
         return settings_hash(self.raw)
+
+    def run(self, experiment: str) -> dict:
+        """Settings for one experiment, as committed rather than passed in."""
+        return dict(self.runs[experiment])
 
     @classmethod
     def load(cls, path=None) -> RunConfig:
@@ -96,6 +107,7 @@ class RunConfig:
         _require(evaluation["aggregation"], {"unweighted_mean_over_groups"},
                  "evaluation.aggregation")
         _require(abbi["mutation_reference"], {"crystal_matured"}, "abbibench.mutation_reference")
+        _require(models_["reference"], {"lambdamart"}, "models.reference")
 
         return cls(
             seed=int(raw["seed"]),
@@ -104,7 +116,6 @@ class RunConfig:
             min_depth_topk=int(astar["min_depth_topk"]),
             censoring_share=float(astar["censoring_share"]),
             purge_floor=bool(abbi["purge_floor"]),
-            mutation_reference=abbi["mutation_reference"],
             kmer=int(grouping["k"]),
             group_threshold=float(grouping["threshold"]),
             antibody=PLMSpec(**{k: plm["antibody"][k]
@@ -116,11 +127,13 @@ class RunConfig:
             neighbourhood=int(features["neighbourhood"]),
             include_chain_indicators=bool(features["include_chain_indicators"]),
             families=tuple(models_["families"]),
-            reference_model=models_["reference"],
-            inner_folds=int(models_["inner_folds"]),
-            n_candidates=int(models_["n_candidates"]),
+            runs={name: {key: raw["runs"][name][key] for key in keys}
+                  for name, keys in RUN_SETTINGS.items()},
             min_effect_size=float(evaluation["min_effect_size"]),
-            r3_threshold=float(evaluation["r3_threshold"]),
+            r3_threshold_quantile=float(evaluation["r3_threshold_quantile"]),
+            r3_min_train_rows=int(evaluation["r3_min_train_rows"]),
+            r3_min_test_rows=int(evaluation["r3_min_test_rows"]),
+            r3_min_spearman=float(evaluation["r3_min_spearman"]),
             bh_q=float(evaluation["bh_q"]),
             bootstrap_resamples=int(evaluation["bootstrap_resamples"]),
             topk=tuple(int(k) for k in evaluation["topk"]),
