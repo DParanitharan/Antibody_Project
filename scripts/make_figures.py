@@ -61,7 +61,7 @@ def main() -> None:
     config = load_config()
     manifest = load_manifest()
     paths.ensure_writable_dirs()
-    stamp = {"settings_hash": config.settings_hash}
+    stamp = artifacts.run_stamp(config.settings_hash)
 
     work = pipeline.load_prepared_astar()
     raw = astar.load_raw()

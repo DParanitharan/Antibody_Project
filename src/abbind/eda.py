@@ -14,6 +14,7 @@ matplotlib.use("Agg")
 import matplotlib.pyplot as plt
 import numpy as np
 import pandas as pd
+from matplotlib.colors import LinearSegmentedColormap
 
 from abbind import artifacts, paths
 
@@ -50,7 +51,7 @@ def _save(fig, name: str, tight: bool = True):
     fig.patch.set_facecolor(SURFACE)
     if tight:
         fig.tight_layout()
-    artifacts._atomic_replace(target, lambda p: fig.savefig(
+    artifacts.atomic_write(target, lambda p: fig.savefig(
         p, dpi=200, facecolor=SURFACE, bbox_inches="tight", pad_inches=0.25))
     plt.close(fig)
     return target
@@ -215,8 +216,6 @@ def leakage_figure(probe: pd.DataFrame, top: int = 18) -> list:
 
 def similarity_heatmap(matrix: pd.DataFrame, name: str, title: str) -> list:
     """Sequential one-hue heatmap of pairwise k-mer Jaccard."""
-    from matplotlib.colors import LinearSegmentedColormap
-
     cmap = LinearSegmentedColormap.from_list("seq", SEQ)
     fig, ax = plt.subplots(figsize=(6.5, 5.5))
     image = ax.imshow(matrix.to_numpy(), cmap=cmap, vmin=0, vmax=1)
