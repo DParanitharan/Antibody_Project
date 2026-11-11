@@ -60,26 +60,35 @@ def tie_fraction(y_true) -> float:
     return float((counts > 1).mean()) if len(values) else float("nan")
 
 
-def precision_at_k(y_true, y_pred, k: int) -> float:
-    """Share of the true top ``k`` that appears in the predicted top ``k``."""
+def precision_at_k(y_true, y_pred, k: int, min_group: int = 0) -> float:
+    """Share of the predicted top ``k`` whose label reaches the true k-th best.
+
+    Scored against the k-th largest label rather than against a chosen set of k
+    rows: where labels tie at that boundary, "the true top k" is not one set,
+    and picking one by row order makes the metric depend on how the frame was
+    sorted. ``nan`` below ``min_group``, where top-k says nothing.
+    """
     y_true, y_pred = _clean(y_true, y_pred)
-    if len(y_true) < k:
+    if k == 0 or len(y_true) < max(k, min_group):
         return float("nan")
-    true_top = set(np.argsort(-y_true, kind="stable")[:k].tolist())
-    pred_top = set(np.argsort(-y_pred, kind="stable")[:k].tolist())
-    return len(true_top & pred_top) / k
+    threshold = np.sort(y_true)[-k]
+    predicted_top = np.argsort(-y_pred, kind="stable")[:k]
+    return float((y_true[predicted_top] >= threshold).sum()) / k
 
 
-def enrichment_at_k(y_true, y_pred, k: int) -> float:
+def enrichment_at_k(y_true, y_pred, k: int, min_group: int = 0) -> float:
     """Precision at ``k`` over what random selection gives; 1.0 is chance.
 
     The product metric: triage is a top-of-list decision, and a model can rank
-    the bulk well while failing the only part anyone looks at.
+    the bulk well while failing the only part anyone looks at. Chance is the
+    share of rows reaching the threshold, which exceeds ``k/n`` under ties.
     """
     y_true, y_pred = _clean(y_true, y_pred)
-    if len(y_true) < k or k == 0:
+    if k == 0 or len(y_true) < max(k, min_group):
         return float("nan")
-    return precision_at_k(y_true, y_pred, k) / (k / len(y_true))
+    threshold = np.sort(y_true)[-k]
+    chance = float((y_true >= threshold).sum()) / len(y_true)
+    return precision_at_k(y_true, y_pred, k, min_group) / chance
 
 
 def predicted_ranks_of_true_top_k(y_true, y_pred, k: int) -> np.ndarray:
@@ -87,6 +96,9 @@ def predicted_ranks_of_true_top_k(y_true, y_pred, k: int) -> np.ndarray:
 
     Precision at small ``k`` floors at zero on a large group, hiding whether the
     top was missed by three places or by half the list. This reports that.
+
+    "The true top k" is every row reaching the k-th largest label, so under ties
+    the result is longer than ``k`` rather than an arbitrary k of them.
     """
     y_true, y_pred = _clean(y_true, y_pred)
     if len(y_true) < k or k == 0:
@@ -94,11 +106,18 @@ def predicted_ranks_of_true_top_k(y_true, y_pred, k: int) -> np.ndarray:
     order = np.argsort(-y_pred, kind="stable")
     rank = np.empty(len(y_pred), dtype=int)
     rank[order] = np.arange(len(y_pred))
-    return np.sort(rank[np.argsort(-y_true, kind="stable")[:k]])
+    threshold = np.sort(y_true)[-k]
+    return np.sort(rank[y_true >= threshold])
 
 
-def per_group(y_true, y_pred, groups, k_values=(5, 10)) -> pd.DataFrame:
-    """Every within-complex metric, one row per group."""
+def per_group(y_true, y_pred, groups, k_values=(5, 10),
+              min_group_for_topk: int = 0) -> pd.DataFrame:
+    """Every within-complex metric, one row per group.
+
+    ``min_group_for_topk`` is the pre-registered candidate-count floor for the
+    product metric; a shallower group reports no top-k rather than one computed
+    from too few candidates to mean anything.
+    """
     frame = pd.DataFrame({
         "group": np.asarray(groups),
         "y_true": np.asarray(y_true, dtype=float),
@@ -113,11 +132,12 @@ def per_group(y_true, y_pred, groups, k_values=(5, 10)) -> pd.DataFrame:
             "kendall_tau_b": kendall_tau_b(part.y_true, part.y_pred),
             "achievable_spearman": achievable_spearman(part.y_true),
             "tie_fraction": tie_fraction(part.y_true),
-            "rmse": float(np.sqrt(np.mean((part.y_true - part.y_pred) ** 2))),
         }
         for k in k_values:
-            record[f"precision_at_{k}"] = precision_at_k(part.y_true, part.y_pred, k)
-            record[f"enrichment_at_{k}"] = enrichment_at_k(part.y_true, part.y_pred, k)
+            record[f"precision_at_{k}"] = precision_at_k(
+                part.y_true, part.y_pred, k, min_group_for_topk)
+            record[f"enrichment_at_{k}"] = enrichment_at_k(
+                part.y_true, part.y_pred, k, min_group_for_topk)
         rows.append(record)
     return pd.DataFrame(rows)
 
@@ -183,8 +203,13 @@ def benjamini_hochberg(p_values, q: float = 0.05) -> pd.DataFrame:
     """
     values = np.asarray(p_values, dtype=float)
     n = len(values)
-    order = np.argsort(values, kind="stable")
-    ranked = values[order]
+    # An undefined p-value (all paired differences exactly zero) is no evidence
+    # of a difference, so it enters the family at p = 1 rather than leaving it
+    # and shrinking n. It must not stay NaN: the monotonicity pass below runs it
+    # through np.minimum.accumulate, which would spread it over every test (A-30).
+    ranking = np.where(np.isfinite(values), values, 1.0)
+    order = np.argsort(ranking, kind="stable")
+    ranked = ranking[order]
     # Step-up, then made monotone from the largest rank down so a small p can
     # never be adjusted above a larger one.
     scaled = ranked * n / np.arange(1, n + 1)
