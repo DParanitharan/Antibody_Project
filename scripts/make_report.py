@@ -37,12 +37,22 @@ def _load(stem: str) -> pd.DataFrame | None:
     return pd.read_csv(path) if path.is_file() else None
 
 
+def _write_pooled(pooled: pd.DataFrame, config, filename: str, label: str) -> None:
+    if pooled.empty:
+        return
+    artifacts.write_table(pooled, paths.TABLES / filename,
+                          artifacts.run_stamp(config.settings_hash))
+    logging.info("%s over %d tests at q=%.2f: %d survive", label, len(pooled),
+                 config.bh_q, int(pooled["significant_in_family"].sum()))
+
+
 def main() -> None:
     logging.basicConfig(level=logging.INFO, format="%(message)s")
     config = load_config()
     paths.ensure_writable_dirs()
 
     paired: dict[str, object] = {}
+    collected: list[tuple[str, tuple[str, ...], pd.DataFrame]] = []
     for spec in EXPERIMENTS:
         loaded = {key: _load(spec[key]) for key in ("summary", "baselines", "per_fold")}
         missing = [spec[key] for key, table in loaded.items() if table is None]
@@ -65,14 +75,20 @@ def main() -> None:
         paired.update({f"{spec['label']}:{key.removesuffix('_paired_bh')}": table
                        for key, table in written.items()
                        if key.endswith("_paired_bh")})
+        collected.append((spec["label"], spec["rungs"], loaded["per_fold"]))
 
-    pooled = report.bh_across_family(paired, config.bh_q)
-    if not pooled.empty:
-        artifacts.write_table(pooled, paths.TABLES / "report_bh_family.csv",
-                              {"settings_hash": config.settings_hash})
-        survivors = int(pooled["significant_in_family"].sum())
-        logging.info("pooled BH over %d tests at q=%.2f: %d survive",
-                     len(pooled), config.bh_q, survivors)
+    _write_pooled(report.bh_across_family(paired, config.bh_q), config,
+                  "report_bh_family.csv", "pooled BH")
+
+    # A-31: the same declared family on A-21's unit, reported alongside the
+    # primary test, never in place of it.
+    sensitivity = {
+        f"{label}:{rung}": report.paired_family(per_fold, rung, "tabular",
+                                                config.bh_q, unit="group")
+        for label, rungs, per_fold in collected for rung in rungs
+    }
+    _write_pooled(report.bh_across_family(sensitivity, config.bh_q), config,
+                  "report_bh_family_group_unit.csv", "group-unit sensitivity BH")
 
 
 if __name__ == "__main__":

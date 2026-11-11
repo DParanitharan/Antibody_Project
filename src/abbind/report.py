@@ -34,12 +34,6 @@ def _for_rung(frame: pd.DataFrame, rung: str) -> pd.DataFrame:
     return frame[frame["rung"] == rung]
 
 
-def best_arms(summary: pd.DataFrame, rung: str, column: str = "mean_spearman",
-              top: int = 8) -> pd.DataFrame:
-    part = _for_rung(summary, rung).copy()
-    return part.sort_values(column, ascending=False).head(top)
-
-
 def compare_to_baselines(summary: pd.DataFrame, baselines: pd.DataFrame, rung: str,
                          minimum: float,
                          prior: float | None = MEASURED_PRIOR) -> pd.DataFrame:
@@ -58,6 +52,8 @@ def compare_to_baselines(summary: pd.DataFrame, baselines: pd.DataFrame, rung: s
         entry = {
             "rung": rung, "arm": row["arm"], "family": row["family"],
             "mean_spearman": row["mean_spearman"],
+            "n_groups": row.get("n_groups"),
+            "n_groups_undefined": row.get("n_groups_undefined"),
             "ci_low": row["ci_low"], "ci_high": row["ci_high"],
             "best_baseline": best["baseline"],
             "baseline_spearman": best["mean_spearman"],
@@ -70,16 +66,27 @@ def compare_to_baselines(summary: pd.DataFrame, baselines: pd.DataFrame, rung: s
 
 
 def paired_family(per_fold: pd.DataFrame, rung: str, reference_arm: str,
-                  q: float) -> pd.DataFrame:
+                  q: float, unit: str = "fold") -> pd.DataFrame:
     """Every arm against a reference, paired over folds, then BH-adjusted.
 
     The family is declared in advance, so the correction covers all of it and
     not just whichever comparisons looked favourable.
+
+    ``unit="group"`` averages folds within each group first -- A-21's bootstrap
+    unit -- and is reported only as the A-31 sensitivity analysis, never as the
+    primary test.
     """
+    if unit not in ("fold", "group"):
+        raise ValueError(f"unit must be 'fold' or 'group', not {unit!r}")
     part = _for_rung(per_fold, rung)
-    # Keyed on the group too: a k-fold rung holds every group in every fold, so
-    # (family, fold) is not unique there and the pairing would rest on row order.
-    key = ["family", "fold", "group"]
+    if unit == "group":
+        part = part.groupby(["arm", "family", "group"],
+                            as_index=False)["spearman"].mean()
+        key = ["family", "group"]
+    else:
+        # Keyed on the group too: a k-fold rung holds every group in every fold,
+        # so (family, fold) is not unique and pairing would rest on row order.
+        key = ["family", "fold", "group"]
     reference = part[part["arm"] == reference_arm].set_index(key)["spearman"]
     if reference.empty:
         return pd.DataFrame()
@@ -115,6 +122,12 @@ def headline(summary: pd.DataFrame, baselines: pd.DataFrame, minimum: float,
         part = _for_rung(summary, rung)
         if part.empty:
             continue
+        # Only cells scored on every group the rung offers. A model that
+        # collapsed to a constant on four folds of six is averaged over the two
+        # it survived, which flatters it and tightens its interval; such a cell
+        # must not be able to win the headline.
+        if "n_groups" in part.columns and part["n_groups"].notna().any():
+            part = part[part["n_groups"] == part["n_groups"].max()]
         best = part.loc[part["mean_spearman"].idxmax()]
         base = _for_rung(baselines, rung)
         best_base = base.loc[base["mean_spearman"].idxmax()] if not base.empty else None
@@ -129,6 +142,7 @@ def headline(summary: pd.DataFrame, baselines: pd.DataFrame, minimum: float,
             else float(best_base["mean_spearman"]),
             "gain_over_baseline": None if best_base is None
             else float(best["mean_spearman"] - best_base["mean_spearman"]),
+            "n_groups_undefined": int(best.get("n_groups_undefined", 0) or 0),
             "verdict": "undefined" if best_base is None
             else verdict(best["mean_spearman"] - best_base["mean_spearman"], minimum),
             "ci_excludes_zero": bool(best["ci_low"] > 0),
@@ -168,12 +182,18 @@ def write_all(config, summary: pd.DataFrame, baselines: pd.DataFrame,
     ``name`` namespaces the filenames so a second experiment cannot overwrite
     the first's headline.
     """
-    stamp = {"settings_hash": config.settings_hash}
+    stamp = artifacts.run_stamp(config.settings_hash)
     prefix = f"report_{name}_" if name else "report_"
     outputs = {}
     for rung in rungs:
         comparison = compare_to_baselines(summary, baselines, rung,
                                           config.min_effect_size, prior=prior)
+        if rung == "R3" and not comparison.empty:
+            # The pre-registered extrapolation threshold, applied rather than
+            # left in prose.
+            comparison["meets_r3_threshold"] = (
+                comparison["mean_spearman"] >= config.r3_min_spearman
+            )
         if not comparison.empty:
             artifacts.write_table(comparison,
                                   paths.TABLES / f"{prefix}{rung}_vs_baseline.csv", stamp)
