@@ -97,6 +97,10 @@ def main() -> None:
 
     written += results_figures(config)
 
+    transfer_path = paths.TABLES / "e3_transfer_summary.csv"
+    if transfer_path.is_file():
+        written += eda.transfer_curve(pd.read_csv(transfer_path))
+
     for path in written:
         logging.info("wrote %s", path.relative_to(paths.ROOT))
 

@@ -42,10 +42,12 @@ cached under `cache/pdb/`.
     make data        # both preparation stages
     make e2          # the science metric, rungs R5a and R5b
     make figures     # every exploratory figure
-    make test        # 162 tests
+    make test        # 186 tests
     make lint
 
-`make experiments` runs all four. `make help` lists every target.
+`make experiments` runs all six: E1 AbBiBench depth, E2 A\*STAR breadth, E3 transfer, E4 the
+evolutionary-normality diagnostic, E5 the LambdaMART top-k reference, E6 the antigen-side arm.
+`make help` lists every target.
 
 ## Layout
 
@@ -104,5 +106,8 @@ in CI.
 
 Pre-registered and **not** implemented, recorded as amendments in `config/preregistration.md` rather
 than left to be discovered: retrieval (label-peeking) features and the science/product feature-set
-split they would have created, conformal prediction intervals, the nearest-neighbour and
-additive-from-singles baselines, tree-family transfer in E3, and the elastic-net arm of E1.
+split they would have created, conformal prediction intervals, the additive-from-singles baseline,
+and tree-family transfer in E3.
+
+Two items on that list were later built rather than left declared, and the amendments say so: the
+elastic-net arm of E1 (A-22) and the nearest-neighbour peeking baseline at R1, R2 and R3 (A-24).

@@ -4,7 +4,12 @@ These A*STAR rows mutate the antigen, not the antibody, so the target moves whil
 the antibody is fixed. A different task: never pooled with the antibody-side
 results, never in the main family of tests. Reported because it is the one place
 to ask whether the feature recipe transfers across the interface, and because it
-has 13 independent structures against the antibody side's seven.
+has 8 independent units against the antibody side's seven.
+
+The unit is the antigen group, not the accession: 13 accessions cluster to 8
+groups at the same 0.80 threshold the antibody side uses, because three are
+anti-lysozyme with a byte-identical antigen. Grouping by accession would train
+on the antigen under test (A-15).
 
 Chemistry and composition carry over unchanged; likelihood and embeddings come
 from ESM-C; the antibody-specific blocks are dropped as undefined here.
