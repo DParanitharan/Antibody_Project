@@ -333,3 +333,52 @@ def arm_comparison(summary: pd.DataFrame, baselines: pd.DataFrame, rung: str,
     ax.legend(loc="upper left", frameon=False, fontsize=8, labelcolor=INK2,
               handletextpad=0.6, borderaxespad=0.8)
     return [_save(fig, name or f"results_arms_{rung.lower()}")]
+
+
+# The adapted model has nothing to adapt on at k = 0, so the source model
+# stands in there. Mixing the two is what the slide's caption describes.
+TRANSFER_SUBSETS = (("heavy_only", "Heavy-chain candidates", SERIES[0]),
+                    ("light_involving", "Light-chain candidates", CRITICAL))
+
+
+def transfer_curve(summary: pd.DataFrame,
+                   arm: str = "tabular+llr+emb:whole_absolute",
+                   name: str = "results_transfer_by_chain") -> list:
+    """R5+k by chain: what k purchased assays buy on a new complex.
+
+    One arm of twelve, so the arm is named in the title: the by-chain gap is
+    largest on the chemistry-only arm and narrows or reverses wherever an
+    embedding is present. The default is the arm with the strongest transfer
+    curve, so the figure cannot be read as the headline while showing a weaker
+    cell (Principle 76).
+    """
+    if arm not in set(summary["arm"]):
+        raise ValueError(f"no arm {arm!r} in summary; have {sorted(set(summary['arm']))}")
+    part = summary[summary["arm"] == arm]
+    ks = sorted(part["k"].unique())
+    fig, ax = plt.subplots(figsize=(7.2, 3.6))
+    width = 0.36
+    for offset, (subset, label, colour) in zip((-width / 2, width / 2),
+                                               TRANSFER_SUBSETS, strict=True):
+        values = []
+        for k in ks:
+            rows = part[(part["k"] == k) & (part["subset"] == subset)]
+            wanted = "source_only" if k == 0 else "transfer"
+            match = rows[rows["estimator"] == wanted]["mean_spearman"]
+            values.append(float(match.iloc[0]) if len(match) else float("nan"))
+        positions = [i + offset for i in range(len(ks))]
+        ax.bar(positions, values, width, color=colour, label=label, zorder=3)
+        for x, v in zip(positions, values, strict=True):
+            ax.text(x, v + (0.022 if v >= 0 else -0.022), f"{v:+.3f}",
+                    ha="center", va="bottom" if v >= 0 else "top",
+                    fontsize=8, color=INK)
+
+    ax.axhline(0, color=BASELINE, linewidth=1.0, zorder=2)
+    ax.set_xticks(range(len(ks)))
+    ax.set_xticklabels([f"k = {int(k)}" for k in ks], fontsize=9, color=INK2)
+    ax.set_ylim(-0.32, 0.52)
+    _style(ax, title=f"Adapted model, within-complex Spearman  ({arm})",
+           ylabel="mean Spearman")
+    ax.legend(loc="upper left", frameon=False, fontsize=8, labelcolor=INK2,
+              handletextpad=0.6, borderaxespad=0.4)
+    return [_save(fig, name)]
